@@ -385,7 +385,7 @@ window.RaktoSupabaseApi = (() => {
         requiresEmailVerification: !data?.session,
         message: data?.session
           ? 'Registration complete!'
-          : 'A 6-digit OTP code has been sent to your email. Enter it below to activate your account.',
+          : 'An OTP code has been sent to your email. Enter it below to activate your account.',
         user: data?.session ? await getCurrentAppUser() : null,
       };
     }
@@ -399,16 +399,16 @@ window.RaktoSupabaseApi = (() => {
       const target = String(body.target || '').trim().toLowerCase();
       if (target && body.purpose === 'register') {
         await window.RaktoSupabase.resendEmailOtp(target);
-        return { sent: true, targetMasked: target, message: 'A new 6-digit OTP has been sent to your email.' };
+        return { sent: true, targetMasked: target, message: 'A new OTP code has been sent to your email.' };
       }
-      return { sent: true, message: 'Please enter the 6-digit OTP sent to your email.' };
+      return { sent: true, message: 'Please enter the OTP code sent to your email.' };
     }
 
     if (pathname === '/auth/otp/verify' && method === 'POST') {
       const target = String(body.target || '').trim().toLowerCase();
       const code = String(body.code || '').trim();
       if (!target || !code) {
-        const err = new Error('Email and 6-digit OTP code are required.');
+        const err = new Error('Email and OTP code are required.');
         err.status = 400;
         throw err;
       }

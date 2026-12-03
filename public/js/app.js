@@ -2256,7 +2256,7 @@
           nextAllowedAt: Date.now() + OTP_COOLDOWN_SEC * 1000,
         });
         updateResendButtonTimer(pendingRegTarget);
-        msg.textContent = 'A 6-digit OTP code has been sent to your email. Please enter it below.';
+        msg.textContent = 'An OTP code has been sent to your email. Please enter it below.';
         msg.style.color = 'var(--emerald)';
         if (res.devOtpPreview) {
           const p = document.getElementById('reg-otp-preview');
@@ -2321,7 +2321,7 @@
           nextAllowedAt: Date.now() + OTP_COOLDOWN_SEC * 1000,
         });
         updateResendButtonTimer(pendingRegTarget);
-        msg.textContent = res.message || 'A new 6-digit OTP code has been sent to your email.';
+        msg.textContent = res.message || 'A new OTP code has been sent to your email.';
         msg.style.color = 'var(--emerald)';
         if (res.devOtpPreview) {
           const p = document.getElementById('reg-otp-preview');
