@@ -1,6 +1,11 @@
 import { onRequestGet as healthGet } from '../functions/api/v1/health.js';
 import { onRequestPost as notifyEmailPost } from '../functions/api/v1/notify-email.js';
 
+const RATE_BUCKETS = new Map();
+const BLOCKED_PATH_RE =
+  /(\/\.(env|git|svn|hg|DS_Store|htaccess|htpasswd)|\/wp-(admin|login|content|includes)|\/xmlrpc\.php|\/phpmyadmin|\/cgi-bin|\/vendor\/phpunit|\/actuator|\.(php|asp|aspx|jsp|sql|bak|tar|gz|zip)$)/i;
+const BAD_BOT_UA_RE = /(sqlmap|nikto|nmap|masscan|nuclei|zgrab|dirbuster|gobuster|wpscan|acunetix|nessus)/i;
+
 function normalizeSupabaseUrl(url) {
   return String(url || '')
     .trim()
@@ -15,23 +20,73 @@ function buildNormalizedEnv(env) {
   };
 }
 
-function jsonResponse(payload, status = 200) {
+function jsonResponse(payload, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    },
   });
+}
+
+function checkRateLimit(ip, key, maxHits, windowMs) {
+  const now = Date.now();
+  const bucketKey = `${key}:${ip}`;
+  const entry = RATE_BUCKETS.get(bucketKey);
+  if (!entry || now > entry.resetAt) {
+    RATE_BUCKETS.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    if (RATE_BUCKETS.size > 5000) {
+      for (const [k, v] of RATE_BUCKETS) {
+        if (now > v.resetAt) RATE_BUCKETS.delete(k);
+      }
+    }
+    return true;
+  }
+  if (entry.count >= maxHits) return false;
+  entry.count += 1;
+  return true;
 }
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const ua = request.headers.get('user-agent') || '';
+    const clientIp = request.headers.get('cf-connecting-ip') || 'unknown';
+
+    if (BLOCKED_PATH_RE.test(url.pathname) || BAD_BOT_UA_RE.test(ua)) {
+      return new Response('Forbidden', { status: 403 });
+    }
+
     const normalizedEnv = buildNormalizedEnv(env);
+
+    if (url.pathname.startsWith('/api/')) {
+      if (!ua.trim()) {
+        return jsonResponse({ error: 'Missing User-Agent' }, 403);
+      }
+      if (!checkRateLimit(clientIp, 'api', 60, 60_000)) {
+        return jsonResponse({ error: 'Too many requests. Please slow down.' }, 429, {
+          'Retry-After': '60',
+        });
+      }
+    }
 
     if (url.pathname === '/api/v1/health' && request.method === 'GET') {
       return healthGet({ request, env: normalizedEnv, ctx });
     }
 
     if (url.pathname === '/api/v1/notify-email' && request.method === 'POST') {
+      const origin = request.headers.get('origin');
+      if (origin && origin !== url.origin) {
+        return jsonResponse({ error: 'Cross-origin request denied' }, 403);
+      }
+      if (!checkRateLimit(clientIp, 'notify', 10, 60_000)) {
+        return jsonResponse({ error: 'Email rate limit exceeded' }, 429, { 'Retry-After': '60' });
+      }
       return notifyEmailPost({ request, env: normalizedEnv, ctx });
     }
 
@@ -44,6 +99,9 @@ export default {
     }
 
     if (url.pathname === '/api/v1/access/guest' && request.method === 'POST') {
+      if (!checkRateLimit(clientIp, 'access', 15, 60_000)) {
+        return jsonResponse({ error: 'Too many attempts' }, 429, { 'Retry-After': '60' });
+      }
       return jsonResponse({
         accessToken: `guest_${crypto.randomUUID()}`,
         mode: 'guest',
@@ -53,6 +111,9 @@ export default {
     }
 
     if (url.pathname === '/api/v1/access/verify-location' && request.method === 'POST') {
+      if (!checkRateLimit(clientIp, 'access', 15, 60_000)) {
+        return jsonResponse({ error: 'Too many attempts' }, 429, { 'Retry-After': '60' });
+      }
       const body = await request.json().catch(() => ({}));
       const lat = Number.isFinite(Number(body.lat)) ? Number(body.lat) : 23.8103;
       const lng = Number.isFinite(Number(body.lng)) ? Number(body.lng) : 90.4125;
@@ -83,6 +144,7 @@ export default {
           headers: {
             'Content-Type': 'application/javascript; charset=utf-8',
             'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
           },
         });
       }

@@ -284,6 +284,8 @@
   }
 
   async function bootstrapApp() {
+    renderCompatibilityGuide('O-');
+
     window.RaktoMap.init('roktohelp-map', {
       onHospitalPick: (hosp) => {
         document.getElementById('search-hospital').value = String(hosp.id);
@@ -299,29 +301,35 @@
       },
     });
 
-    const [hospRes, areaRes, statsRes] = await Promise.all([
+    const [hospRes, areaRes, statsRes] = await Promise.allSettled([
       window.RaktoApi.request('/hospitals'),
       window.RaktoApi.request('/areas'),
       window.RaktoApi.request('/stats'),
     ]);
 
-    state.hospitals = hospRes.hospitals || [];
-    state.areas = areaRes.areas || [];
+    let hospitals = hospRes.status === 'fulfilled' ? hospRes.value?.hospitals || [] : [];
+    if (!hospitals.length) {
+      const fallback = await fetch('/data/hospitals.json').then((r) => r.json()).catch(() => []);
+      hospitals = Array.isArray(fallback) ? fallback : fallback.hospitals || [];
+    }
+    state.hospitals = hospitals;
+    state.areas = areaRes.status === 'fulfilled' ? areaRes.value?.areas || [] : [];
     populateReferenceSelects();
     window.RaktoMap.renderHospitals(state.hospitals, state.searchCenter);
 
-    document.getElementById('stat-donors').textContent = statsRes.activeDonors;
-    document.getElementById('stat-hospitals').textContent = statsRes.verifiedHospitals;
-    document.getElementById('stat-accept-time').textContent = `${statsRes.avgTimeToAcceptMinutes}m`;
+    const stats = statsRes.status === 'fulfilled' && statsRes.value ? statsRes.value : {};
+    document.getElementById('stat-donors').textContent = stats.activeDonors ?? stats.totalDonors ?? 0;
+    document.getElementById('stat-hospitals').textContent = stats.verifiedHospitals ?? state.hospitals.length ?? 0;
+    document.getElementById('stat-accept-time').textContent = `${stats.avgTimeToAcceptMinutes ?? 8}m`;
 
-    await refreshCurrentUser();
-    await Promise.all([loadTicker(), runDonorSearch()]);
-    renderCompatibilityGuide('O-');
+    await refreshCurrentUser().catch(() => null);
+    await Promise.allSettled([loadTicker(), runDonorSearch()]);
     connectRealtimeStream();
     checkHashRoute();
   }
 
   function connectRealtimeStream() {
+    if (window.RaktoSupabase?.isSupabaseMode()) return;
     const token = window.RaktoApi.getAccessToken();
     if (!token || typeof EventSource === 'undefined') return;
     if (state.eventSource) {
@@ -1005,26 +1013,31 @@
       return;
     }
 
-    const medalColors = ['#D97706', '#64748B', '#B45309'];
-    podiumEl.innerHTML = leaderboard
-      .slice(0, 3)
-      .map(
-        (d, idx) => `
-      <div class="podium-card podium-${idx + 1} animate-float-in">
-        <div class="podium-medal" style="color:${medalColors[idx]}">${ICONS.award}</div>
+    const medalColors = ['#F59E0B', '#3B82F6', '#EA580C'];
+    const rankLabels = ['#1 Champion', '#2 Silver Hero', '#3 Bronze Hero'];
+    const trophySvg = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`;
+    const top3 = leaderboard.slice(0, 3);
+    const podiumOrder = top3.length === 3 ? [top3[1], top3[0], top3[2]] : top3;
+    podiumEl.innerHTML = podiumOrder
+      .map((d) => {
+        const pos = top3.indexOf(d);
+        return `
+      <div class="podium-card podium-${pos + 1} animate-float-in">
+        <span class="podium-rank-pill">${rankLabels[pos]}</span>
+        <div class="podium-medal" style="color:${medalColors[pos]}">${trophySvg}</div>
         <h3>${esc(d.donorRef)}</h3>
         <div class="blood-badge" style="margin:8px auto;">${esc(d.bloodGroup)}</div>
         <p class="muted-note">${esc(d.areaName)} &bull; ${d.isVerifiedUser ? 'Verified' : 'Unverified'}</p>
-        <strong>${d.successfulDonations} Confirmed Donations</strong>
-        <div class="muted-note">Rank Score: ${d.rankScore}</div>
-      </div>`
-      )
+        <div class="podium-stat-pill">${d.successfulDonations} Confirmed Donations</div>
+        <div class="muted-note" style="margin-top:6px;">Rank Score: ${d.rankScore}</div>
+      </div>`;
+      })
       .join('');
 
     listEl.innerHTML = leaderboard
       .map(
         (d) => `
-      <div class="item-row">
+      <div class="item-row ${d.rank <= 3 ? 'lb-row-top' : ''}">
         <div>
           <strong>#${d.rank} &bull; ${esc(d.donorRef)} (${esc(d.bloodGroup)})</strong>
           <div class="muted-note">${esc(d.areaName)} &bull; ${d.successfulDonations} donations &bull; Score ${d.rankScore} ${d.warningsCount ? `&bull; ${ICONS.warn} ${d.warningsCount}/2 warnings` : ''}</div>
@@ -2047,6 +2060,16 @@
       });
     });
 
+    document.getElementById('reg-phone-verify-btn')?.addEventListener('click', () => {
+      const msg = document.getElementById('auth-msg');
+      const notice = 'SMS server is under work, use email for now.';
+      window.alert(notice);
+      if (msg) {
+        msg.textContent = notice;
+        msg.style.color = 'var(--amber)';
+      }
+    });
+
     document.getElementById('register-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const msg = document.getElementById('auth-msg');
@@ -2054,6 +2077,10 @@
       try {
         const email = document.getElementById('reg-email').value;
         const phone = document.getElementById('reg-phone').value;
+        const hideContact = Boolean(document.getElementById('reg-hide-contact')?.checked);
+        if (!email.trim()) {
+          throw new Error('Email is required for verification.');
+        }
         pendingRegTarget = email.trim().toLowerCase();
         const manualLocation = regLocationMode === 'manual' ? document.getElementById('reg-manual-location')?.value.trim() : '';
         const manualLat = regLocationMode === 'manual' ? document.getElementById('reg-manual-lat')?.value : '';
@@ -2081,6 +2108,7 @@
             name: document.getElementById('reg-name').value.trim(),
             phone: phone.trim(),
             preferredLanguage: state.lang || 'en',
+            showPhone: !hideContact,
           });
           msg.textContent = 'Account created! Please check your email and click the verification link (sent via Resend) to activate your account.';
           msg.style.color = 'var(--emerald)';
@@ -2096,6 +2124,7 @@
             phone,
             password: document.getElementById('reg-password').value,
             role: 'donor',
+            showPhone: !hideContact,
             donorProfile,
           }),
         });

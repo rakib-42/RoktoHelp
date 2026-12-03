@@ -32,7 +32,7 @@ window.RaktoSupabase = (() => {
     return client;
   }
 
-  async function signUp({ email, password, name, phone, preferredLanguage = 'en' }) {
+  async function signUp({ email, password, name, phone, preferredLanguage = 'en', showPhone = true }) {
     const sb = getClient();
     if (!sb) throw new Error('Supabase is not configured.');
     const { data, error } = await sb.auth.signUp({
@@ -44,6 +44,7 @@ window.RaktoSupabase = (() => {
           name,
           phone,
           preferred_language: preferredLanguage,
+          show_phone: Boolean(showPhone),
         },
       },
     });

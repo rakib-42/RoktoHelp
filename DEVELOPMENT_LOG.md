@@ -106,3 +106,32 @@
 - Added Google Maps Streets, OpenStreetMap, and Google Satellite layer switcher in `public/js/map.js` with automatic tile-error fallback to OpenStreetMap, plus `invalidateSize()` timers and window resize listener.
 - Added a fallback Bangladesh Zila selector in the Entry Gate if browser GPS permission is blocked/unavailable.
 
+
+## Session 2026-12-04 — RoktoHelp Production Deployment, Security Hardening & Bug Fixes
+
+### 1. Rebrand & Free-Tier Cloud Architecture
+- Renamed all code, config, docs, and migration references from `RaktoLink` / `RoktoLink` / `raktolink` to **RoktoHelp** (`src/config/roktohelp.js`, `public/`, `functions/`, `supabase/`, `tests/`, `README.md`, `DEPLOYMENT.md`).
+- Configured **Cloudflare Workers with Static Assets** (`wrangler.jsonc`, `src/worker.js`) + **Supabase** (PostgreSQL, Auth, Realtime, RLS) + **Resend** (custom SMTP & `/api/v1/notify-email`).
+- Added `public/js/supabase-api.js` to route `/api/v1/*` requests to Supabase Auth, PostgreSQL (RLS), and RPC functions (`get_public_stats`, `get_leaderboard_safe`, `search_donors_safe`) when running on Cloudflare.
+
+### 2. Security & Bot Mitigation (`src/worker.js`, `tests/worker.test.js`)
+- **Exploit & Scanner Blocking**: Immediately blocks `/.env`, `/.git`, `/wp-*`, `/xmlrpc.php`, `/phpmyadmin`, `/cgi-bin`, `/vendor/phpunit`, `/actuator`, and `.php/.asp/.sql/.bak/.tar/.gz/.zip` probes with `403 Forbidden` before touching assets.
+- **User-Agent & Origin Guards**: Rejects empty User-Agents and known scanner UAs (`sqlmap`, `nikto`, `nmap`, `masscan`, `nuclei`, `zgrab`, etc.) on `/api/*`; enforces same-origin check on `POST /api/v1/notify-email`.
+- **Per-IP Rate Limiting**: Limits `/api/*` to 60 req/min, `/api/v1/access/*` to 15 req/min, and `/api/v1/notify-email` to 10 req/min per `CF-Connecting-IP` (`429 Too Many Requests` + `Retry-After: 60`).
+- **Secret Isolation**: `/js/env.js` only exposes `SUPABASE_URL` (normalized, `/rest/v1/` stripped) and `SUPABASE_ANON_KEY`; `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` remain strictly server-side.
+
+### 3. Bugs Fixed
+- **Entry Gate `Cannot read properties of undefined (reading 'lat')`**: Added direct Worker JSON handlers for `/api/v1/access/*`, rejected non-JSON responses in `public/js/api.js`, and added coordinate fallbacks in `public/js/app.js`.
+- **Map Hospitals & Home Compatibility Grid Missing**: Updated `bootstrapApp()` in `public/js/app.js` to render `renderCompatibilityGuide('O-')` immediately, use `Promise.allSettled` with `/data/hospitals.json` fallback so failed/slow stats or areas never block map hospital markers, and skip legacy `/api/v1/stream` SSE reconnects in Supabase mode.
+- **RoktoBot Chatbot**: Implemented cloud-mode `/ai/chat` in `public/js/supabase-api.js` supporting blood compatibility queries, donor eligibility rules, Supabase hospital lookup, and emergency guidance.
+- **Supabase Schema Column Mismatches**: Fixed `public/js/supabase-api.js` to use exact schema columns (`auth_uid`, `phone`, `show_phone`, `show_email`, `donors.user_id`, `lat_fuzzed`, `lng_fuzzed`).
+
+### 4. Auth, Privacy & UI Upgrades (`public/index.html`, `public/css/styles.css`, `public/js/app.js`)
+- Removed all demo accounts and demo credentials from the Sign In modal; made **Email** mandatory.
+- Phone is now **public by default** on registration with an opt-in **"Hide my contact info (automatically unhides when I agree to donate)"** checkbox (`#reg-hide-contact`), and clicking **Verify** on phone (`#reg-phone-verify-btn`) displays `"SMS server is under work, use email for now."`.
+- Upgraded **Leaderboard** with Trophy SVG icons, gold/blue/orange podium styling, and a lifted #1 Champion card (`translateY(-18px)`).
+- Reorganized **My Profile & Donor Hub** into structured cards (`Identity & Location`, `Availability & Quiet Hours`, `Contact Visibility & Privacy`).
+
+### 5. Verification
+- `node scripts/build-pages.js`: passed cleanly.
+- `node --test tests/*.test.js`: **15/15** tests passing (`core.test.js`, `features.test.js`, `worker.test.js`).

@@ -817,85 +817,99 @@
           </div>
 
           <div class="panel">
-            <h3 data-i18n="profileTitle">My Profile, Location &amp; Privacy Settings</h3>
-            <form id="donor-privacy-form" class="form-stack">
-              <div class="form-row-2">
-                <div class="field">
-                  <label for="dp-name">Full Name</label>
-                  <input type="text" id="dp-name" required />
-                </div>
-                <div class="field">
-                  <label for="dp-bg">Blood Group</label>
-                  <select id="dp-bg">
-                    <option>O+</option><option>O-</option><option>A+</option><option>A-</option>
-                    <option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
-                  </select>
+            <div class="profile-section-card">
+              <div class="profile-section-head">
+                <span class="profile-section-badge">01</span>
+                <div>
+                  <h3 data-i18n="profileTitle">My Profile, Location &amp; Privacy Settings</h3>
+                  <p class="muted-note">Keep your blood group, area, and contact visibility up to date.</p>
                 </div>
               </div>
+              <form id="donor-privacy-form" class="form-stack">
+                <div class="profile-group-box">
+                  <div class="profile-group-title">Identity &amp; Location</div>
+                  <div class="form-row-2">
+                    <div class="field">
+                      <label for="dp-name">Full Name</label>
+                      <input type="text" id="dp-name" required />
+                    </div>
+                    <div class="field">
+                      <label for="dp-bg">Blood Group</label>
+                      <select id="dp-bg">
+                        <option>O+</option><option>O-</option><option>A+</option><option>A-</option>
+                        <option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
+                      </select>
+                    </div>
+                  </div>
 
-              <div class="form-row-2">
-                <div class="field">
-                  <label for="dp-zila">Zila (District)</label>
-                  <select id="dp-zila"></select>
+                  <div class="form-row-2">
+                    <div class="field">
+                      <label for="dp-zila">Zila (District)</label>
+                      <select id="dp-zila"></select>
+                    </div>
+                    <div class="field">
+                      <label for="dp-upazila">Upazila / Area (Updates Map Pin)</label>
+                      <select id="dp-upazila"></select>
+                    </div>
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="dp-upazila">Upazila / Area (Updates Map Pin)</label>
-                  <select id="dp-upazila"></select>
+
+                <div class="profile-group-box">
+                  <div class="profile-group-title">Availability &amp; Quiet Hours</div>
+                  <div class="form-row-2">
+                    <div class="field">
+                      <label for="dp-availability">Availability Status</label>
+                      <select id="dp-availability">
+                        <option value="available">Available for Emergency Alerts</option>
+                        <option value="unavailable">Temporarily Unavailable</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="dp-last-donation">Last Donation Date</label>
+                      <input type="date" id="dp-last-donation" />
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="field">
+                      <label for="dp-quiet-start">Quiet Hours Start</label>
+                      <input type="time" id="dp-quiet-start" />
+                    </div>
+                    <div class="field">
+                      <label for="dp-quiet-end">Quiet Hours End</label>
+                      <input type="time" id="dp-quiet-end" />
+                    </div>
+                  </div>
                 </div>
+
+                <div class="privacy-controls-box">
+                  <strong>Contact Visibility &amp; Privacy</strong>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="dp-show-phone" />
+                    <span>Show my phone number publicly (auto-enabled when I agree to donate)</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="dp-show-email" />
+                    <span>Show my email address to signed-in blood finders</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="dp-hidden-search" />
+                    <span>Hide my profile from public radius search</span>
+                  </label>
+                  <div id="dp-girls-shield-note" class="privacy-shield-note hidden">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                    <div><strong>Girls' Privacy Shield Active:</strong> For your safety, your phone number is never displayed directly in search results even if toggled on. Blood finders must use "Notify" so you decide when to accept.</div>
+                  </div>
+                </div>
+
+                <button class="btn btn-emerald btn-block" type="submit">Save Profile &amp; Privacy Settings</button>
+                <div id="dp-save-msg" class="feedback-msg"></div>
+              </form>
+              <hr class="divider" />
+              <div class="danger-zone">
+                <button id="logout-all-btn" class="btn btn-outline btn-sm" type="button">Log Out of All Devices</button>
+                <button id="delete-account-btn" class="btn btn-danger btn-sm" type="button">Delete &amp; Anonymize My Data</button>
               </div>
-
-              <div class="form-row-2">
-                <div class="field">
-                  <label for="dp-availability">Availability Status</label>
-                  <select id="dp-availability">
-                    <option value="available">Available for Emergency Alerts</option>
-                    <option value="unavailable">Temporarily Unavailable</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="dp-last-donation">Last Donation Date</label>
-                  <input type="date" id="dp-last-donation" />
-                </div>
-              </div>
-
-              <div class="form-row-2">
-                <div class="field">
-                  <label for="dp-quiet-start">Quiet Hours Start</label>
-                  <input type="time" id="dp-quiet-start" />
-                </div>
-                <div class="field">
-                  <label for="dp-quiet-end">Quiet Hours End</label>
-                  <input type="time" id="dp-quiet-end" />
-                </div>
-              </div>
-
-              <div class="privacy-controls-box">
-                <strong>Contact Visibility &amp; Privacy</strong>
-                <label class="toggle-chip">
-                  <input type="checkbox" id="dp-show-phone" />
-                  <span>Show my phone number directly to signed-in blood finders</span>
-                </label>
-                <label class="toggle-chip">
-                  <input type="checkbox" id="dp-show-email" />
-                  <span>Show my email address to signed-in blood finders</span>
-                </label>
-                <label class="toggle-chip">
-                  <input type="checkbox" id="dp-hidden-search" />
-                  <span>Hide my profile from public radius search</span>
-                </label>
-                <div id="dp-girls-shield-note" class="privacy-shield-note hidden">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
-                  <div><strong>Girls' Privacy Shield Active:</strong> For your safety, your phone number is never displayed directly in search results even if toggled on. Blood finders must use "Notify" so you decide when to accept.</div>
-                </div>
-              </div>
-
-              <button class="btn btn-emerald" type="submit">Save Profile &amp; Privacy Settings</button>
-              <div id="dp-save-msg" class="feedback-msg"></div>
-            </form>
-            <hr class="divider" />
-            <div class="danger-zone">
-              <button id="logout-all-btn" class="btn btn-outline btn-sm" type="button">Log Out of All Devices</button>
-              <button id="delete-account-btn" class="btn btn-danger btn-sm" type="button">Delete &amp; Anonymize My Data</button>
             </div>
           </div>
         </div>
@@ -991,8 +1005,8 @@
 
       <form id="login-form" class="form-stack">
         <div class="field">
-          <label for="login-identifier">Email or Phone</label>
-          <input type="text" id="login-identifier" placeholder="tanvir@roktohelp.demo" required />
+          <label for="login-identifier">Email Address *</label>
+          <input type="email" id="login-identifier" placeholder="you@example.com" required />
         </div>
         <div class="field">
           <label for="login-password">Password</label>
@@ -1000,11 +1014,6 @@
         </div>
         <button class="btn btn-emerald btn-block" type="submit">Sign In</button>
         <button id="forgot-password-link" class="btn btn-outline btn-sm" type="button">Forgot Password?</button>
-        <div class="demo-creds">
-          <strong>Demo accounts:</strong><br/>
-          Donor/Requester: <code>tanvir@roktohelp.demo</code> / <code>Demo@Rakto2026</code><br/>
-          Admin: <code>admin@roktohelp.demo</code> / <code>Admin@Rakto2026</code>
-        </div>
       </form>
 
       <form id="forgot-password-form" class="form-stack hidden">
@@ -1032,8 +1041,14 @@
           <input type="text" id="reg-name" placeholder="Your full legal name" required />
         </div>
         <div class="form-row-2">
-          <div class="field"><label for="reg-email">Email * (OTP sent here)</label><input type="email" id="reg-email" placeholder="you@example.com" required /></div>
-          <div class="field"><label for="reg-phone">Phone Number *</label><input type="tel" id="reg-phone" placeholder="+88017XXXXXXXX" required /></div>
+          <div class="field"><label for="reg-email">Email * (Verification sent here)</label><input type="email" id="reg-email" placeholder="you@example.com" required /></div>
+          <div class="field">
+            <label for="reg-phone">Phone Number * (Public unless hidden below)</label>
+            <div class="inline-verify-row">
+              <input type="tel" id="reg-phone" placeholder="+88017XXXXXXXX" required />
+              <button id="reg-phone-verify-btn" class="btn btn-outline btn-sm" type="button">Verify</button>
+            </div>
+          </div>
         </div>
         <div class="manual-loc-box">
           <div class="manual-loc-tabs">
@@ -1083,7 +1098,8 @@
           <div class="field"><label for="reg-password">Password (min 8 chars) *</label><input type="password" id="reg-password" minlength="8" required /></div>
         </div>
         <label class="toggle-chip"><input type="checkbox" id="reg-health" checked /> <span>Self-declare healthy &amp; eligible age (18–60, &ge;50 kg)</span></label>
-        <button class="btn btn-emerald btn-block" type="submit">Create Account &amp; Send Email OTP</button>
+        <label class="toggle-chip"><input type="checkbox" id="reg-hide-contact" /> <span>Hide my contact info (automatically unhides when I agree to donate)</span></label>
+        <button class="btn btn-emerald btn-block" type="submit">Create Account &amp; Send Verification</button>
       </form>
 
       <div id="register-otp-verify" class="form-stack hidden">

@@ -38,7 +38,7 @@ window.RaktoSupabaseApi = (() => {
     const { data: userRow } = await client
       .from('users')
       .select('*, donors(*)')
-      .eq('auth_user_id', authUser.id)
+      .eq('auth_uid', authUser.id)
       .maybeSingle();
 
     if (!userRow) return null;
@@ -184,16 +184,22 @@ window.RaktoSupabaseApi = (() => {
 
     if (pathname === '/stats' && method === 'GET') {
       const { data, error } = await client.rpc('get_public_stats');
-      if (error) {
+      if (error || !data) {
         return {
-          totalDonors: 0,
-          eligibleDonors: 0,
+          activeDonors: 0,
+          verifiedHospitals: 0,
+          avgTimeToAcceptMinutes: 8,
           openRequests: 0,
           fulfilledRequests: 0,
           totalDonations: 0,
         };
       }
-      return data || {};
+      return {
+        activeDonors: data.activeDonors ?? data.eligibleDonors ?? data.totalDonors ?? 0,
+        verifiedHospitals: data.verifiedHospitals ?? 0,
+        avgTimeToAcceptMinutes: data.avgTimeToAcceptMinutes ?? 8,
+        ...data,
+      };
     }
 
     if (pathname === '/leaderboard' && method === 'GET') {
@@ -217,13 +223,13 @@ window.RaktoSupabaseApi = (() => {
       const user = await requireAppUser();
       const userUpdates = {};
       if (body.name !== undefined) userUpdates.name = body.name;
-      if (body.phone !== undefined) userUpdates.phone_encrypted = body.phone;
-      if (body.gender !== undefined) userUpdates.gender = body.gender;
+      if (body.phone !== undefined) userUpdates.phone = body.phone;
       if (body.preferredLanguage !== undefined) userUpdates.preferred_language = body.preferredLanguage;
       if (body.privacySettings !== undefined) {
-        if (body.privacySettings.hidePhone !== undefined) userUpdates.privacy_hide_phone = Boolean(body.privacySettings.hidePhone);
-        if (body.privacySettings.hideEmail !== undefined) userUpdates.privacy_hide_email = Boolean(body.privacySettings.hideEmail);
-        if (body.privacySettings.girlsOnlyShield !== undefined) userUpdates.girls_only_shield = Boolean(body.privacySettings.girlsOnlyShield);
+        if (body.privacySettings.showPhone !== undefined) userUpdates.show_phone = Boolean(body.privacySettings.showPhone);
+        if (body.privacySettings.showEmail !== undefined) userUpdates.show_email = Boolean(body.privacySettings.showEmail);
+        if (body.privacySettings.hidePhone !== undefined) userUpdates.show_phone = !Boolean(body.privacySettings.hidePhone);
+        if (body.privacySettings.hideEmail !== undefined) userUpdates.show_email = !Boolean(body.privacySettings.hideEmail);
       }
 
       if (Object.keys(userUpdates).length > 0) {
@@ -236,12 +242,15 @@ window.RaktoSupabaseApi = (() => {
         const donorPayload = {
           user_id: user.id,
           blood_group: dp.bloodGroup || body.bloodGroup || user.donor?.blood_group || 'O+',
-          is_available: dp.isAvailable !== undefined ? Boolean(dp.isAvailable) : (user.donor?.is_available ?? true),
-          area_id: dp.areaId || user.donor?.area_id || null,
-          lat: dp.lat !== undefined ? Number(dp.lat) : (user.donor?.lat ?? 23.8103),
-          lng: dp.lng !== undefined ? Number(dp.lng) : (user.donor?.lng ?? 90.4125),
-          last_donated_at: dp.lastDonatedAt || user.donor?.last_donated_at || null,
-          willing_for_emergency: dp.willingForEmergency !== undefined ? Boolean(dp.willingForEmergency) : true,
+          date_of_birth: dp.dateOfBirth || user.donor?.date_of_birth || '1998-01-01',
+          gender: dp.gender || body.gender || user.donor?.gender || 'male',
+          availability_status: dp.availabilityStatus || (dp.isAvailable === false ? 'unavailable' : 'available'),
+          area_id: dp.areaId || user.donor?.area_id || 1,
+          manual_location: dp.manualLocation ?? user.donor?.manual_location ?? null,
+          lat_fuzzed: dp.lat !== undefined ? Number(dp.lat) : (user.donor?.lat_fuzzed ?? 23.8103),
+          lng_fuzzed: dp.lng !== undefined ? Number(dp.lng) : (user.donor?.lng_fuzzed ?? 90.4125),
+          last_donation_date: dp.lastDonationDate || dp.lastDonatedAt || user.donor?.last_donation_date || null,
+          hidden_from_search: dp.hiddenFromSearch !== undefined ? Boolean(dp.hiddenFromSearch) : Boolean(user.donor?.hidden_from_search),
         };
         const { error } = await client.from('donors').upsert(donorPayload, { onConflict: 'user_id' });
         if (error) throw new Error(error.message);
@@ -416,13 +425,15 @@ window.RaktoSupabaseApi = (() => {
         .from('request_alerts')
         .insert({
           request_id: reqId,
-          donor_id: user.donor.id,
+          donor_id: user.id,
           status: 'accepted',
           responded_at: new Date().toISOString(),
         })
         .select()
         .single();
       if (error) throw new Error(error.message);
+      // Auto-unhide contact info when donor agrees to donate
+      await client.from('users').update({ show_phone: true, show_email: true }).eq('id', user.id);
       return { alert };
     }
 
@@ -433,7 +444,7 @@ window.RaktoSupabaseApi = (() => {
       const { data, error } = await client
         .from('request_alerts')
         .select('*, blood_requests(*, hospitals(id, name))')
-        .eq('donor_id', user.donor.id)
+        .eq('donor_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
       return { alerts: data || [] };
@@ -445,7 +456,7 @@ window.RaktoSupabaseApi = (() => {
       const { data, error } = await client
         .from('donations')
         .select('*, blood_requests(blood_group, hospitals(name))')
-        .eq('donor_id', user.donor.id)
+        .eq('donor_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
       return { donations: data || [] };
@@ -466,6 +477,7 @@ window.RaktoSupabaseApi = (() => {
     const alertRespondMatch = pathname.match(/^\/donor\/alerts\/(\d+)\/respond$/);
     if (alertRespondMatch && method === 'POST') {
       const alertId = Number(alertRespondMatch[1]);
+      const user = await requireAppUser();
       const status = body.action === 'accept' ? 'accepted' : 'declined';
       const { data, error } = await client
         .from('request_alerts')
@@ -474,6 +486,9 @@ window.RaktoSupabaseApi = (() => {
         .select()
         .single();
       if (error) throw new Error(error.message);
+      if (status === 'accepted') {
+        await client.from('users').update({ show_phone: true, show_email: true }).eq('id', user.id);
+      }
       return { alert: data };
     }
 
@@ -524,9 +539,55 @@ window.RaktoSupabaseApi = (() => {
     }
 
     if (pathname === '/ai/chat' && method === 'POST') {
+      const msg = String(body.message || '').trim();
+      const lower = msg.toLowerCase();
+      const compatTable = {
+        'O-': ['O-'],
+        'O+': ['O-', 'O+'],
+        'A-': ['O-', 'A-'],
+        'A+': ['O-', 'O+', 'A-', 'A+'],
+        'B-': ['O-', 'B-'],
+        'B+': ['O-', 'O+', 'B-', 'B+'],
+        'AB-': ['O-', 'A-', 'B-', 'AB-'],
+        'AB+': ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'],
+      };
+      const bgMatch = msg.match(/\b(AB\+|AB-|A\+|A-|B\+|B-|O\+|O-)\b/i);
+      let reply = '';
+      if (bgMatch) {
+        const bg = bgMatch[1].toUpperCase();
+        const donors = (compatTable[bg] || []).join(', ');
+        reply = `**${bg} Compatibility:** A patient with **${bg}** blood can safely receive red blood cells from: **${donors}**.`;
+      } else if (/eligib|who can donate|age|weight|days|gap|wait/i.test(lower)) {
+        reply =
+          '**Donor Eligibility Guidelines:**\n• Age: **18–60 years**\n• Weight: **At least 50 kg**\n• Donation gap: **90 days (3 months)** since last whole-blood donation\n• Hemoglobin: **>= 12.5 g/dL** and free of recent fever or infection.';
+      } else if (/hospital|medical|clinic|dhaka|chittagong|sylhet/i.test(lower)) {
+        const { data: hospRows } = await client
+          .from('hospitals')
+          .select('name, address, phone')
+          .limit(40);
+        const matches = (hospRows || []).filter((h) =>
+          lower.split(/\s+/).some((w) => w.length > 2 && `${h.name} ${h.address}`.toLowerCase().includes(w))
+        );
+        if (matches.length) {
+          reply =
+            '**Matching Verified Hospitals:**\n' +
+            matches
+              .slice(0, 4)
+              .map((h) => `• **${h.name}** — ${h.address || 'Bangladesh'}${h.phone ? ` (${h.phone})` : ''}`)
+              .join('\n');
+        } else {
+          reply = 'You can browse all verified hospitals directly on the **Home Map** or select a hospital from the **Find Donors** dropdown.';
+        }
+      } else if (/emergency|urgent|request|post|help/i.test(lower)) {
+        reply =
+          '**How to Get Blood Fast:**\n1. Open **Find Donors** to search verified donors by blood group & radius.\n2. Open **Post Request** to alert all compatible donors nearby and open encrypted chat.';
+      } else {
+        reply =
+          'I am **RoktoBot**! Ask me about:\n• **Blood compatibility** (e.g. *"Who can donate to AB-?"*)\n• **Donor eligibility** (age, weight, 90-day gap)\n• **Hospitals** (e.g. *"Hospitals in Dhaka"*)\n• **How to post an emergency request**.';
+      }
       return {
-        reply:
-          'RoktoBot is running in cloud mode. Use the Find Donors tab for live radius search, or Post Request to alert compatible donors.',
+        reply,
+        disclaimer: 'RoktoBot provides general guidance only and is not a substitute for professional medical advice.',
       };
     }
 

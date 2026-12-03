@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   email_verified_at TIMESTAMPTZ,
   phone_verified_at TIMESTAMPTZ,
   is_verified_user BOOLEAN NOT NULL DEFAULT FALSE,
-  show_phone BOOLEAN NOT NULL DEFAULT FALSE,
+  show_phone BOOLEAN NOT NULL DEFAULT TRUE,
   show_email BOOLEAN NOT NULL DEFAULT FALSE,
   warnings_count INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'banned', 'deleted')),

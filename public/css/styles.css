@@ -1439,30 +1439,127 @@ input[type="range"] { accent-color: var(--vital-red); cursor: pointer; }
 
 .podium-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+  padding-top: 22px;
+}
+@media (max-width: 720px) {
+  .podium-grid {
+    grid-template-columns: 1fr;
+    padding-top: 4px;
+  }
 }
 .podium-card {
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 18px;
+  position: relative;
+  border: 2px solid var(--border);
+  border-radius: 20px;
+  padding: 20px 16px;
   background: var(--bg);
   text-align: center;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
 }
-.podium-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
-.podium-1 { border-color: #F59E0B; background: linear-gradient(180deg, rgba(245, 158, 11, 0.12), var(--bg)); }
-.podium-2 { border-color: #94A3B8; background: linear-gradient(180deg, rgba(148, 163, 184, 0.12), var(--bg)); }
-.podium-3 { border-color: #B45309; background: linear-gradient(180deg, rgba(180, 83, 9, 0.1), var(--bg)); }
+.podium-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+.podium-1 {
+  border-color: #F59E0B;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.22), rgba(251, 191, 36, 0.06) 55%, var(--bg));
+  box-shadow: 0 14px 32px rgba(245, 158, 11, 0.18);
+  padding-top: 26px;
+  padding-bottom: 24px;
+}
+@media (min-width: 721px) {
+  .podium-1 { transform: translateY(-18px); }
+  .podium-1:hover { transform: translateY(-22px); }
+}
+.podium-2 {
+  border-color: #60A5FA;
+  background: linear-gradient(180deg, rgba(96, 165, 250, 0.18), rgba(148, 163, 184, 0.06) 55%, var(--bg));
+  box-shadow: 0 10px 24px rgba(59, 130, 246, 0.12);
+}
+.podium-3 {
+  border-color: #FB923C;
+  background: linear-gradient(180deg, rgba(251, 146, 60, 0.18), rgba(180, 83, 9, 0.06) 55%, var(--bg));
+  box-shadow: 0 10px 24px rgba(234, 88, 12, 0.12);
+}
+.podium-rank-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.podium-1 .podium-rank-pill { background: #F59E0B; color: #FFFFFF; }
+.podium-2 .podium-rank-pill { background: #3B82F6; color: #FFFFFF; }
+.podium-3 .podium-rank-pill { background: #EA580C; color: #FFFFFF; }
 .podium-medal {
-  width: 44px;
-  height: 44px;
-  margin: 0 auto 8px;
-  border-radius: 13px;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 10px;
+  border-radius: 16px;
   display: grid;
   place-items: center;
   background: var(--surface);
+  border: 2px solid currentColor;
+  box-shadow: var(--shadow-sm);
+}
+.podium-stat-pill {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+.lb-row-top {
+  border-left: 4px solid #F59E0B;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.08), var(--bg));
+}
+.inline-verify-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.inline-verify-row input { flex: 1; min-width: 0; }
+.profile-section-card { display: grid; gap: 14px; }
+.profile-section-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.profile-section-head h3 { margin: 0; }
+.profile-section-head p { margin: 2px 0 0; }
+.profile-section-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  font-size: 0.82rem;
+  background: linear-gradient(135deg, var(--emerald), #0EA5E9);
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+.profile-group-box {
+  background: var(--surface-soft);
   border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+.profile-group-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--emerald);
 }
 
 /* === Modals === */

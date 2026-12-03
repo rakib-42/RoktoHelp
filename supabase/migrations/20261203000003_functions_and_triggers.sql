@@ -42,7 +42,7 @@ BEGIN
 
   INSERT INTO public.users (
     auth_uid, name, name_masked, email, phone,
-    email_verified_at, is_verified_user, preferred_language, last_login_at
+    email_verified_at, is_verified_user, show_phone, preferred_language, last_login_at
   )
   VALUES (
     NEW.id,
@@ -52,6 +52,7 @@ BEGIN
     v_phone,
     NEW.email_confirmed_at,
     (NEW.email_confirmed_at IS NOT NULL),
+    COALESCE((NEW.raw_user_meta_data->>'show_phone')::BOOLEAN, TRUE),
     v_lang,
     NOW()
   )
