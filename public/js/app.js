@@ -322,14 +322,23 @@
     ]);
 
     let hospitals = hospRes.status === 'fulfilled' ? hospRes.value?.hospitals || [] : [];
-    if (!hospitals.length) {
+    if (hospitals.length < 100) {
       const fallback = await fetch('/data/hospitals.json').then((r) => r.json()).catch(() => []);
-      hospitals = Array.isArray(fallback) ? fallback : fallback.hospitals || [];
+      const staticHosp = Array.isArray(fallback) ? fallback : fallback.hospitals || [];
+      if (staticHosp.length > hospitals.length) hospitals = staticHosp;
     }
     state.hospitals = hospitals;
-    state.areas = areaRes.status === 'fulfilled' ? areaRes.value?.areas || [] : [];
+
+    let areas = areaRes.status === 'fulfilled' ? areaRes.value?.areas || [] : [];
+    if (!areas.some((a) => a.level === 'division')) {
+      const fallbackAreas = await fetch('/data/areas.json').then((r) => r.json()).catch(() => []);
+      const staticAreas = Array.isArray(fallbackAreas) ? fallbackAreas : fallbackAreas.areas || [];
+      if (staticAreas.length) areas = staticAreas;
+    }
+    state.areas = areas;
     populateReferenceSelects();
-    window.RaktoMap.renderHospitals(state.hospitals, state.searchCenter);
+    const initialRadius = Math.min(25, Math.max(1, Number(document.getElementById('search-radius')?.value || 5)));
+    window.RaktoMap.renderHospitals(state.hospitals, state.searchCenter, initialRadius);
 
     const stats = statsRes.status === 'fulfilled' && statsRes.value ? statsRes.value : {};
     document.getElementById('stat-donors').textContent = stats.activeDonors ?? stats.totalDonors ?? 0;
@@ -953,6 +962,9 @@
     const listEl = document.getElementById('donor-results-list');
     const signInGate = document.getElementById('search-signin-gate');
 
+    const radiusKm = String(Math.min(25, Math.max(1, Number(document.getElementById('search-radius')?.value || 5))));
+    window.RaktoMap.renderHospitals(state.hospitals, state.searchCenter, Number(radiusKm));
+
     if (!state.user) {
       if (signInGate) signInGate.classList.remove('hidden');
       listEl.innerHTML = '';
@@ -963,7 +975,6 @@
 
     const bg = document.getElementById('search-blood-group').value;
     const hospitalId = document.getElementById('search-hospital').value;
-    const radiusKm = document.getElementById('search-radius').value;
     const includeCompatible = document.getElementById('filter-compatible').checked;
     const eligibleOnly = document.getElementById('filter-eligible').checked;
     const verifiedOnly = document.getElementById('filter-verified').checked;
@@ -1729,8 +1740,11 @@
     // Search controls
     const radiusSlider = document.getElementById('search-radius');
     radiusSlider.addEventListener('input', () => {
-      document.getElementById('radius-value-label').textContent = `${radiusSlider.value} km`;
+      const r = Math.min(25, Math.max(1, Number(radiusSlider.value) || 5));
+      document.getElementById('radius-value-label').textContent = `${r} km`;
+      window.RaktoMap.renderHospitals(state.hospitals, state.searchCenter, r);
     });
+    radiusSlider.addEventListener('change', runDonorSearch);
     document.getElementById('run-search-btn').addEventListener('click', runDonorSearch);
 
     document.getElementById('search-hospital').addEventListener('change', (e) => {
@@ -2761,6 +2775,26 @@
     });
   }
 
+  async function preloadStaticReferenceData() {
+    try {
+      const [areasRes, hospRes] = await Promise.all([
+        fetch('/data/areas.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch('/data/hospitals.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      ]);
+      if (!state.areas.length && Array.isArray(areasRes) && areasRes.length) {
+        state.areas = areasRes;
+      }
+      if (!state.hospitals.length && Array.isArray(hospRes) && hospRes.length) {
+        state.hospitals = hospRes;
+      }
+      if (state.areas.length || state.hospitals.length) {
+        populateReferenceSelects();
+      }
+    } catch (_) {
+      // Ignore preload errors; bootstrapApp will retry via API
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initBloodGroupPills();
     initHospitalCombobox();
@@ -2768,6 +2802,7 @@
     initRoktoBot();
     initScrollReveal();
     wireEvents();
+    preloadStaticReferenceData();
     initGate();
   });
 })();

@@ -188,12 +188,15 @@ window.RaktoSupabaseApi = (() => {
 
     // 2. Reference Data & Stats
     if (pathname === '/hospitals' && method === 'GET') {
+      const staticHosp = await fetch('/data/hospitals.json').then((r) => r.json()).catch(() => []);
+      const staticList = Array.isArray(staticHosp) ? staticHosp : staticHosp.hospitals || [];
       const { data, error } = await client
         .from('hospitals')
         .select('id, name, name_bn, address, lat, lng, phone, help_desk_phone, blood_bank_phone, category, is_verified, area_id, areas(id, name, name_bn, parent_id)')
         .eq('is_verified', true)
-        .order('name', { ascending: true });
-      if (!error && data && data.length > 0) {
+        .order('name', { ascending: true })
+        .limit(3500);
+      if (!error && data && data.length >= staticList.length && data.length > 0) {
         return {
           hospitals: data.map((h) => ({
             ...h,
@@ -203,17 +206,35 @@ window.RaktoSupabaseApi = (() => {
           })),
         };
       }
-      const fallback = await fetch('/data/hospitals.json').then((r) => r.json()).catch(() => []);
-      return { hospitals: Array.isArray(fallback) ? fallback : fallback.hospitals || [] };
+      if (staticList.length > 0) {
+        return { hospitals: staticList };
+      }
+      return {
+        hospitals: (data || []).map((h) => ({
+          ...h,
+          area_name: h.areas?.name || '',
+          area_name_bn: h.areas?.name_bn || '',
+          area_parent_id: h.areas?.parent_id || null,
+        })),
+      };
     }
 
     if (pathname === '/areas' && method === 'GET') {
+      const staticAreas = await fetch('/data/areas.json').then((r) => r.json()).catch(() => []);
+      const staticList = Array.isArray(staticAreas) ? staticAreas : staticAreas.areas || [];
       const { data, error } = await client
         .from('areas')
         .select('id, parent_id, level, name, name_bn, latitude, longitude')
         .order('name', { ascending: true });
-      if (error) throw new Error(error.message);
-      return { areas: data || [] };
+      const dbAreas = !error && Array.isArray(data) ? data : [];
+      const hasDivisions = dbAreas.some((a) => a.level === 'division');
+      if (hasDivisions && dbAreas.length >= staticList.length && dbAreas.length > 0) {
+        return { areas: dbAreas };
+      }
+      if (staticList.length > 0) {
+        return { areas: staticList };
+      }
+      return { areas: dbAreas };
     }
 
     if (pathname === '/stats' && method === 'GET') {
@@ -357,11 +378,12 @@ window.RaktoSupabaseApi = (() => {
     // 4. Donor Search
     if (pathname === '/donors/search' && method === 'GET') {
       const bg = query.get('bloodGroup') || null;
+      const radiusKm = Math.min(25, Math.max(1, Number(query.get('radiusKm') || 5)));
       const { data, error } = await client.rpc('search_donors_safe', {
         p_blood_group: bg || 'O+',
         p_lat: Number(query.get('lat') || 23.8103),
         p_lng: Number(query.get('lng') || 90.4125),
-        p_radius_km: Number(query.get('radiusKm') || 20),
+        p_radius_km: radiusKm,
       });
       if (error) throw new Error(error.message);
       return { donors: data || [] };

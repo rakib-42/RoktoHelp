@@ -1,6 +1,7 @@
 window.RaktoMap = (() => {
   const EARTH_RADIUS_KM = 6371;
-  const HOSPITAL_RANGE_KM = 25;
+  const DEFAULT_RADIUS_KM = 5;
+  const MAX_RADIUS_KM = 25;
 
   let map = null;
   let hospitalsLayer = null;
@@ -10,7 +11,9 @@ window.RaktoMap = (() => {
   let onHospitalPick = null;
   let onPinDrop = null;
   let currentCenter = null;
+  let currentRadiusKm = DEFAULT_RADIUS_KM;
   let lastHospitalRenderCenter = null;
+  let lastHospitalRenderRadius = null;
   let hospIcon = null;
 
   function toRad(deg) {
@@ -112,14 +115,17 @@ window.RaktoMap = (() => {
     return map;
   }
 
-  function renderHospitals(hospitals, center = currentCenter, maxRangeKm = HOSPITAL_RANGE_KM) {
+  function renderHospitals(hospitals, center = currentCenter, maxRangeKm = currentRadiusKm) {
     window.RaktoHospitals = hospitals || [];
     if (isValidCenter(center)) {
       currentCenter = { lat: Number(center.lat), lng: Number(center.lng) };
     }
+    const clampedRange = Math.min(MAX_RADIUS_KM, Math.max(1, Number(maxRangeKm) || DEFAULT_RADIUS_KM));
+    currentRadiusKm = clampedRange;
     if (!hospitalsLayer) return;
     hospitalsLayer.clearLayers();
     lastHospitalRenderCenter = currentCenter ? { ...currentCenter } : null;
+    lastHospitalRenderRadius = clampedRange;
 
     if (!hospIcon) {
       hospIcon = L.divIcon({
@@ -135,7 +141,7 @@ window.RaktoMap = (() => {
       const lng = Number(h.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
       if (!currentCenter) return true;
-      return haversineKm(currentCenter.lat, currentCenter.lng, lat, lng) <= maxRangeKm;
+      return haversineKm(currentCenter.lat, currentCenter.lng, lat, lng) <= clampedRange;
     });
 
     visibleHospitals.forEach((h) => {
@@ -161,16 +167,19 @@ window.RaktoMap = (() => {
     });
   }
 
-  function syncHospitalCenter(lat, lng) {
+  function syncHospitalCenter(lat, lng, radiusKm = currentRadiusKm) {
     if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
     const next = { lat: Number(lat), lng: Number(lng) };
+    const nextRadius = Math.min(MAX_RADIUS_KM, Math.max(1, Number(radiusKm) || currentRadiusKm));
     const changed =
       !lastHospitalRenderCenter ||
       lastHospitalRenderCenter.lat !== next.lat ||
-      lastHospitalRenderCenter.lng !== next.lng;
+      lastHospitalRenderCenter.lng !== next.lng ||
+      lastHospitalRenderRadius !== nextRadius;
     currentCenter = next;
+    currentRadiusKm = nextRadius;
     if (changed && hospitalsLayer && Array.isArray(window.RaktoHospitals) && window.RaktoHospitals.length) {
-      renderHospitals(window.RaktoHospitals, currentCenter);
+      renderHospitals(window.RaktoHospitals, currentCenter, currentRadiusKm);
     }
   }
 
@@ -197,12 +206,14 @@ window.RaktoMap = (() => {
 
   function renderSearchResults({ center, radiusKm, donors }) {
     if (!map || !donorsLayer || !radiusLayer) return;
+    const clampedRadius = Math.min(MAX_RADIUS_KM, Math.max(1, Number(radiusKm) || DEFAULT_RADIUS_KM));
+    syncHospitalCenter(center?.lat, center?.lng, clampedRadius);
     radiusLayer.clearLayers();
     donorsLayer.clearLayers();
 
     if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
       const circle = L.circle([center.lat, center.lng], {
-        radius: radiusKm * 1000,
+        radius: clampedRadius * 1000,
         color: '#F04452',
         weight: 2,
         fillColor: '#F04452',
