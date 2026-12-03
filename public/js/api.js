@@ -26,6 +26,10 @@ window.RaktoApi = (() => {
   }
 
   async function request(path, options = {}) {
+    if (window.RaktoSupabase?.isSupabaseMode() && window.RaktoSupabaseApi) {
+      return window.RaktoSupabaseApi.request(path, options);
+    }
+
     const headers = {
       'Content-Type': 'application/json',
       ...(options.headers || {}),
