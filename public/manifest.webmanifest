@@ -1,0 +1,9 @@
+{
+  "name": "RaktoLink — Eligibility-Aware Blood Donor Network",
+  "short_name": "RaktoLink",
+  "description": "Eligibility-aware blood donor matching and emergency hospital coordination for Bangladesh.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF6F4",
+  "theme_color": "#B91C1C"
+}

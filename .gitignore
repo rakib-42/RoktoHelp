@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+!.env.example
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.log
+.DS_Store
+public/lib/leaflet/
+.wrangler/

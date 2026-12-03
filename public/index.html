@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#092F2B" />
+  <title>RaktoLink — Blood Donor &amp; Hospital Emergency Network Bangladesh</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/lib/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Mandatory Entry Gate: Terms & Conditions + Current Location Verification -->
+  <div id="access-gate-overlay" class="gate-overlay" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <div class="gate-card animate-pop">
+      <div class="gate-brand">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span>RaktoLink Safety, Terms &amp; Location Gate</span>
+        <button id="gate-lang-btn" class="pill-btn" type="button">EN | বাংলা</button>
+      </div>
+
+      <h1 id="gate-title" class="gate-heading" data-i18n="gateTitle">Verify Your Location &amp; Safety Terms</h1>
+      <p class="gate-lead" data-i18n="gateLead">
+        To protect donor privacy, prevent fake emergency requests, and map nearby hospitals across Bangladesh, please verify your location and accept our clear Terms &amp; Medical Disclaimer.
+      </p>
+
+      <div class="gate-commitments">
+        <div class="commitment-item">
+          <div class="commitment-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+          </div>
+          <div>
+            <strong>Medical &amp; Zero-Liability Disclaimer</strong>
+            <span id="gate-disclaimer-text">RaktoLink is a volunteer coordination tool only. Hospital cross-matching &amp; screening are mandatory.</span>
+          </div>
+        </div>
+        <div class="commitment-item">
+          <div class="commitment-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <div>
+            <strong>Girls' Privacy Shield &amp; Contact Control</strong>
+            <span>Female donors' phone numbers are never shown publicly. All users can toggle phone/email visibility in Profile Settings.</span>
+          </div>
+        </div>
+        <div class="commitment-item">
+          <div class="commitment-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          </div>
+          <div>
+            <strong>2-Warning Auto-Ban Policy</strong>
+            <span>Promising to donate and not showing up (Untrust) issues a warning. 2 warnings = automatic permanent ban.</span>
+          </div>
+        </div>
+      </div>
+
+      <details class="gate-terms-details">
+        <summary>Read Full Terms &amp; Conditions (EN / বাংলা)</summary>
+        <div id="gate-terms-list" class="gate-terms-scroll"></div>
+      </details>
+
+      <label class="gate-checkbox">
+        <input type="checkbox" id="gate-terms-checkbox" />
+        <span data-i18n="gateAcceptLabel">I have read and agree to the RoktoLink Terms &amp; Conditions (Zero Liability, 2-Warning Ban Policy), Privacy Policy, and Medical Disclaimer.</span>
+      </label>
+
+      <div id="gate-status" class="gate-status" aria-live="polite"></div>
+
+      <div class="gate-actions">
+        <button id="gate-verify-btn" class="btn btn-emerald btn-lg" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="9" opacity="0.35"/></svg>
+          <span data-i18n="gateVerifyBtn">Verify Current Location &amp; Enter RoktoLink</span>
+        </button>
+        <button id="gate-guest-btn" class="btn btn-outline btn-lg" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span data-i18n="gateGuestBtn">Continue as Guest (No Location &amp; No Login)</span>
+        </button>
+        <div id="gate-fallback-box" class="hidden gate-fallback-box">
+          <small class="muted-note">GPS unavailable or blocked? Select your Bangladesh Zila to enter:</small>
+          <div class="form-row-2">
+            <select id="gate-fallback-zila">
+              <option value="23.8103,90.4125">Dhaka (ঢাকা)</option>
+              <option value="22.3569,91.7832">Chattogram (চট্টগ্রাম)</option>
+              <option value="24.8949,91.8687">Sylhet (সিলেট)</option>
+              <option value="24.3745,88.6042">Rajshahi (রাজশাহী)</option>
+              <option value="22.8456,89.5403">Khulna (খুলনা)</option>
+              <option value="24.7471,90.4203">Mymensingh (ময়মনসিংহ)</option>
+              <option value="25.7439,89.2752">Rangpur (রংপুর)</option>
+              <option value="22.7010,90.3535">Barishal (বরিশাল)</option>
+            </select>
+            <button id="gate-fallback-btn" class="btn btn-outline btn-sm" type="button">Enter with Selected Zila</button>
+          </div>
+        </div>
+      </div>
+      <p class="gate-footnote">Encrypted Email OTP Verification &bull; Girls' Privacy Shield &bull; 2-Warning Trust System</p>
+    </div>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#home" class="brand" data-nav="home">
+        <span class="brand-drop" aria-hidden="true">
+          <svg class="brand-drop-svg" width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.2C12 2.2 4.8 10.1 4.8 15a7.2 7.2 0 0 0 14.4 0c0-4.9-7.2-12.8-7.2-12.8Z" fill="url(#brandDropGrad)"/>
+            <path d="M8.5 14.8h1.8l1-2.3 1.4 4.2 1.2-2.7h1.6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="brandDropGrad" x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ff6b78"/>
+                <stop offset="100%" stop-color="#e11d48"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>Rakto<span class="brand-accent">Link</span></strong>
+          <small data-i18n="brandTag">Blood Donation Network</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <button class="nav-btn active" data-nav="search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span data-i18n="navSearch">Find Blood &amp; Map</span>
+        </button>
+        <button class="nav-btn" data-nav="request">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+          <span data-i18n="navRequest">Blood Requests</span>
+        </button>
+        <button class="nav-btn" data-nav="leaderboard">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          <span data-i18n="navLeaderboard">Leaderboard</span>
+        </button>
+        <button class="nav-btn" data-nav="donor">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span data-i18n="navDonor">My Profile &amp; Hub</span>
+        </button>
+        <button class="nav-btn" data-nav="stats">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <span data-i18n="navStats">Live Pulse</span>
+        </button>
+        <button class="nav-btn hidden" id="nav-admin-btn" data-nav="admin">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+          <span data-i18n="navAdmin">Admin</span>
+        </button>
+      </nav>
+
+      <div class="topbar-tools">
+        <span id="verified-location-pill" class="verified-pill hidden" title="Location &amp; Terms Verified"></span>
+        <button id="theme-toggle-btn" class="theme-switch-btn" type="button" role="switch" aria-checked="false" title="Toggle Night Duty Mode" aria-label="Toggle Night Duty Mode">
+          <span class="theme-switch-icon theme-sun" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </span>
+          <span class="theme-switch-thumb" aria-hidden="true"></span>
+          <span class="theme-switch-icon theme-moon" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </span>
+        </button>
+        <button id="lang-toggle-btn" class="pill-btn lang-pill-btn" type="button" title="Switch Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg>
+          <span id="lang-toggle-label">EN | বাংলা</span>
+        </button>
+        <button id="topbar-profile-btn" class="topbar-profile-chip hidden" type="button" title="Open My Profile &amp; Hub">
+          <span id="topbar-profile-avatar" class="profile-avatar-circle" aria-hidden="true"></span>
+          <span id="topbar-profile-name" class="topbar-profile-name"></span>
+        </button>
+        <button id="auth-open-btn" class="btn btn-emerald btn-sm auth-pill-btn" type="button" data-i18n="navAuth">Sign In</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live TV-Broadcast Emergency Ticker -->
+  <div class="emergency-ticker" role="region" aria-label="Live Emergency Broadcast">
+    <div class="ticker-ecg-layer" aria-hidden="true">
+      <div class="ticker-ecg-track">
+        <svg class="ticker-ecg-svg" viewBox="0 0 1200 44" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="tickerEcgGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="rgba(240,68,82,0.22)" />
+              <stop offset="25%" stop-color="rgba(240,68,82,0.88)" />
+              <stop offset="50%" stop-color="rgba(184,229,213,0.75)" />
+              <stop offset="75%" stop-color="rgba(240,68,82,0.9)" />
+              <stop offset="100%" stop-color="rgba(240,68,82,0.22)" />
+            </linearGradient>
+          </defs>
+          <path class="ticker-ecg-path" d="M0,24 L90,24 L106,24 L114,17 L122,30 L130,6 L138,38 L146,19 L154,24 L240,24 L300,24 L390,24 L406,24 L414,17 L422,30 L430,6 L438,38 L446,19 L454,24 L540,24 L600,24 L690,24 L706,24 L714,17 L722,30 L730,6 L738,38 L746,19 L754,24 L840,24 L900,24 L990,24 L1006,24 L1014,17 L1022,30 L1030,6 L1038,38 L1046,19 L1054,24 L1140,24 L1200,24" />
+        </svg>
+        <svg class="ticker-ecg-svg" viewBox="0 0 1200 44" preserveAspectRatio="none">
+          <path class="ticker-ecg-path" d="M0,24 L90,24 L106,24 L114,17 L122,30 L130,6 L138,38 L146,19 L154,24 L240,24 L300,24 L390,24 L406,24 L414,17 L422,30 L430,6 L438,38 L446,19 L454,24 L540,24 L600,24 L690,24 L706,24 L714,17 L722,30 L730,6 L738,38 L746,19 L754,24 L840,24 L900,24 L990,24 L1006,24 L1014,17 L1022,30 L1030,6 L1038,38 L1046,19 L1054,24 L1140,24 L1200,24" />
+        </svg>
+      </div>
+    </div>
+    <div class="ticker-inner">
+      <div class="ticker-label">
+        <span class="pulse-dot"></span>
+        <!-- Animated Ambulance Dispatch Icon -->
+        <svg class="ticker-ambulance-svg" width="22" height="16" viewBox="0 0 28 20" fill="none" aria-hidden="true">
+          <rect class="ambulance-beacon" x="10" y="1" width="5" height="3" rx="1.5" fill="#F04452" />
+          <path d="M2 6C2 4.89543 2.89543 4 4 4H17V14H2V6Z" fill="rgba(255,255,255,0.92)" />
+          <path d="M17 7H22.2C22.85 7 23.45 7.32 23.82 7.85L25.66 10.5C25.88 10.82 26 11.2 26 11.59V14H17V7Z" fill="#B8E5D5" />
+          <path d="M19 8.5H22.3L23.8 10.8H19V8.5Z" fill="#092F2B" />
+          <path d="M8.5 6.5V11.5M6 9H11" stroke="#F04452" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="7" cy="15.5" r="2.3" fill="#092F2B" stroke="#B8E5D5" stroke-width="1.2" />
+          <circle cx="21" cy="15.5" r="2.3" fill="#092F2B" stroke="#B8E5D5" stroke-width="1.2" />
+        </svg>
+        <span data-i18n="tickerLabel">LIVE EMERGENCY BROADCAST</span>
+      </div>
+      <div class="ticker-marquee-viewport">
+        <div id="ticker-items" class="ticker-marquee-track">Loading live hospital requests...</div>
+      </div>
+      <div class="ticker-hospital-status" aria-hidden="true">
+        <svg class="ticker-hospital-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 6v4" />
+          <path d="M14 14h-4" />
+          <path d="M14 18h-4" />
+          <path d="M14 8h-4" />
+          <path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2" />
+          <path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18" />
+        </svg>
+        <span>24/7 HOSPITAL DISPATCH</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="main-shell">
+    <!-- SECTION: HOME + SEARCH + WORKING MAP -->
+    <section id="view-search" class="view active">
+      <!-- Deep Emerald Health-Tech Hero -->
+      <div class="hero-banner-emerald">
+        <div class="hero-ambient-glow" aria-hidden="true"></div>
+        <!-- Large Decorative Blurred Background Blood Drop Logo -->
+        <div class="hero-bg-drop" aria-hidden="true">
+          <svg viewBox="0 0 200 240" class="hero-bg-drop-svg">
+            <defs>
+              <radialGradient id="bgDropGrad" cx="42%" cy="35%" r="68%">
+                <stop offset="0%" stop-color="#FF6B78" />
+                <stop offset="55%" stop-color="#F04452" />
+                <stop offset="100%" stop-color="#8A1020" />
+              </radialGradient>
+            </defs>
+            <path d="M100,12 C100,12 24,102 24,154 C24,196 58,228 100,228 C142,228 176,196 176,154 C176,102 100,12 100,12 Z" fill="url(#bgDropGrad)" />
+            <path d="M100,124 C92,113 76,115 76,129 C76,143 100,158 100,158 C100,158 124,143 124,129 C124,115 108,113 100,124 Z" fill="rgba(255,255,255,0.65)" />
+          </svg>
+        </div>
+        <div class="hero-grid-3">
+          <!-- Left Card: For Patients -->
+          <div class="hero-side-card hero-stagger-2">
+            <div class="hsc-head">
+              <div class="hsc-icon hsc-icon-red">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+              </div>
+              <div>
+                <small class="hsc-tag-red" data-i18n="heroPatientTag">FOR PATIENTS</small>
+                <h2 data-i18n="heroPatientTitle">Need Blood?</h2>
+              </div>
+              <span class="hsc-live-badge" id="hero-open-count-badge">Live</span>
+            </div>
+            <div class="hsc-sub-row">
+              <strong data-i18n="heroPatientSub">Active urgent requests right now</strong>
+            </div>
+            <div id="hero-live-requests" class="hsc-req-list">
+              <div class="muted-note">Loading active requests...</div>
+            </div>
+            <button id="hero-see-all-btn" class="hsc-link-all" type="button">
+              <span>View all blood requests</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+            <button id="hero-need-blood-btn" class="btn btn-primary btn-block btn-lg" type="button" data-i18n="heroPatientCta">
+              Need Blood Now? &rarr;
+            </button>
+            <p class="hsc-foot" data-i18n="heroPatientFoot">Notifying alerts nearby eligible donors immediately.</p>
+          </div>
+
+          <!-- Centerpiece: Headline + 3D-Inspired Blood Drop Illustration -->
+          <div class="hero-centerpiece">
+            <span class="hero-pill-badge hero-stagger-1">
+              <span class="pulse-dot"></span>
+              <span data-i18n="heroBadge">RoktoLink Blood Donation Service</span>
+            </span>
+            <h1 class="hero-display-title hero-stagger-2" data-i18n="heroTitle">One Drop of Blood, One Heartbeat of Life</h1>
+            <p class="hero-display-sub hero-stagger-3" data-i18n="heroSub">
+              Request blood in seconds or register as a verified donor — we bridge urgent needs and willing hearts across Bangladesh.
+            </p>
+
+            <div class="animated-drop-stage hero-stagger-3" aria-hidden="true">
+              <svg viewBox="0 0 320 220" class="drop-heartbeat-svg">
+                <defs>
+                  <radialGradient id="drop3dGrad" cx="38%" cy="30%" r="70%">
+                    <stop offset="0%" stop-color="#FF9AA2" />
+                    <stop offset="32%" stop-color="#F04452" />
+                    <stop offset="78%" stop-color="#D92F42" />
+                    <stop offset="100%" stop-color="#6B0C1A" />
+                  </radialGradient>
+                  <linearGradient id="dropRimGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="rgba(255,255,255,0.75)" />
+                    <stop offset="50%" stop-color="rgba(255,255,255,0.12)" />
+                    <stop offset="100%" stop-color="rgba(184,229,213,0.45)" />
+                  </linearGradient>
+                  <radialGradient id="dropFloorShadow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="rgba(0,0,0,0.52)" />
+                    <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+                  </radialGradient>
+                  <filter id="dropGlow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#F04452" flood-opacity="0.52" />
+                  </filter>
+                </defs>
+
+                <!-- Expanding Pulse Waves -->
+                <circle cx="160" cy="112" r="72" fill="none" stroke="rgba(240,68,82,0.45)" stroke-width="2" class="pulse-ring-1" />
+                <circle cx="160" cy="112" r="72" fill="none" stroke="rgba(184,229,213,0.35)" stroke-width="1.5" class="pulse-ring-2" />
+                <circle cx="160" cy="112" r="88" fill="none" stroke="rgba(184,229,213,0.18)" stroke-width="1.2" stroke-dasharray="5 7" />
+
+                <!-- Prominent EKG Heartbeat Line -->
+                <path class="hero-ekg-line" d="M8,146 L78,146 L94,126 L108,162 L124,100 L140,174 L156,128 L170,146 L312,146" />
+
+                <!-- Ground Shadow -->
+                <ellipse cx="160" cy="196" rx="46" ry="9" fill="url(#dropFloorShadow)" class="drop-shadow-pulse" />
+
+                <!-- Large 3D Layered Blood Drop -->
+                <g class="floating-drop" filter="url(#dropGlow)">
+                  <path d="M160,14 C160,14 102,82 102,124 C102,157 128,182 160,182 C192,182 218,157 218,124 C218,82 160,14 160,14 Z" fill="url(#drop3dGrad)" stroke="url(#dropRimGrad)" stroke-width="2" />
+                  <!-- Specular Gloss Highlight -->
+                  <path d="M139,60 C127,80 119,100 122,118 C123,126 128,129 132,125 C136,120 134,103 143,82 C147,72 144,57 139,60 Z" fill="rgba(255,255,255,0.45)" />
+                  <circle cx="129" cy="138" r="4.5" fill="rgba(255,255,255,0.4)" />
+                  <!-- Inner Heartbeat Emblem -->
+                  <path d="M160,112 C154,103 141.5,105 141.5,115.5 C141.5,126.5 160,138.5 160,138.5 C160,138.5 178.5,126.5 178.5,115.5 C178.5,105 166,103 160,112 Z" fill="#FFFFFF" class="beating-heart" />
+                </g>
+              </svg>
+            </div>
+
+            <div class="hero-ready-pill hero-stagger-3">
+              <span class="pulse-dot"></span>
+              <span>Ready to donate right now: <strong id="stat-donors">--</strong> donors</span>
+              <span class="sep">&bull;</span>
+              <span>Hospitals: <strong id="stat-hospitals">--</strong></span>
+            </div>
+          </div>
+
+          <!-- Right Card: For Donors -->
+          <div class="hero-side-card hero-stagger-2" id="want-to-donate-card">
+            <div class="hsc-head">
+              <div class="hsc-icon hsc-icon-green">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              </div>
+              <div>
+                <small class="hsc-tag-green" data-i18n="heroDonorTag">FOR DONORS</small>
+                <h2 data-i18n="heroDonorTitle">Want to Donate?</h2>
+              </div>
+              <span id="hero-donor-bg-badge" class="badge badge-green hidden"></span>
+            </div>
+
+            <!-- State A: Not yet registered/signed in as a donor -->
+            <div id="donor-register-pitch">
+              <p class="hsc-desc" data-i18n="heroDonorDesc">
+                Create your verified donor profile. Whenever someone near your area needs your blood group, you will receive an alert.
+              </p>
+              <div class="hsc-rules-3">
+                <div class="rule-box"><strong data-i18n="heroDonorAge">18–60</strong><small data-i18n="heroDonorAgeLbl">Years Age</small></div>
+                <div class="rule-box"><strong data-i18n="heroDonorWeight">50+</strong><small data-i18n="heroDonorWeightLbl">kg Weight</small></div>
+                <div class="rule-box"><strong data-i18n="heroDonorDays">90</strong><small data-i18n="heroDonorDaysLbl">Days Interval</small></div>
+              </div>
+              <div class="hsc-quote-box">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                <span data-i18n="heroDonorQuote">One bag of blood from you can be the reason someone lives tomorrow.</span>
+              </div>
+              <button id="hero-want-donate-btn" class="btn btn-emerald btn-block btn-lg" type="button" data-i18n="heroDonorCta">
+                Register as a Donor &rarr;
+              </button>
+            </div>
+
+            <!-- State B: Registered Donor -> Select a Blood Request to Donate (List) -->
+            <div id="donor-active-donate-panel" class="hidden">
+              <div class="home-donate-subhead">
+                <div>
+                  <strong class="home-donate-title">Select a Blood Request to Donate</strong>
+                  <p class="muted-note home-donate-sub">Tap a request to view details or pledge your donation.</p>
+                </div>
+              </div>
+              <div class="home-donate-filters">
+                <select id="home-req-bg-filter" aria-label="Filter blood requests by blood group">
+                  <option value="">All Blood Groups</option>
+                  <option value="O-">O-</option><option value="O+">O+</option>
+                  <option value="A-">A-</option><option value="A+">A+</option>
+                  <option value="B-">B-</option><option value="B+">B+</option>
+                  <option value="AB-">AB-</option><option value="AB+">AB+</option>
+                </select>
+                <label class="toggle-chip" title="Show only requests compatible with your donor blood group">
+                  <input type="checkbox" id="home-req-compat-only" />
+                  <span>Compatible with me</span>
+                </label>
+              </div>
+              <div id="home-donate-result-banner" class="hidden"></div>
+              <div id="home-donate-requests-list" class="home-donate-list">
+                <div class="muted-note">Loading active blood requests...</div>
+              </div>
+            </div>
+
+            <p class="hsc-foot">Avg response time: <strong id="stat-accept-time">--</strong> &bull; Verified BD Network</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search Command Bar: Interactive Blood Group Pills + Hospital Name + Zila/Upazila/Area -->
+      <div class="search-panel reveal-on-scroll">
+        <div class="search-blood-bar">
+          <div class="search-blood-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+            <label for="search-blood-group" data-i18n="lblBloodGroup">Blood Group Needed</label>
+          </div>
+          <div id="search-bg-pills" class="bg-pill-group" role="group" aria-label="Select blood group to search"></div>
+          <select id="search-blood-group" class="sr-select" aria-hidden="true" tabindex="-1">
+            <option value="">All Groups</option>
+            <option value="O-">O-</option><option value="O+">O+</option>
+            <option value="A-">A-</option><option value="A+">A+</option>
+            <option value="B-">B-</option><option value="B+">B+</option>
+            <option value="AB-">AB-</option><option value="AB+">AB+</option>
+          </select>
+        </div>
+
+        <div class="search-grid-enhanced">
+          <div class="field">
+            <label for="search-hospital-text" data-i18n="lblHospital">Search by Hospital Name (All Bangladesh)</label>
+            <input type="text" id="search-hospital-text" list="hospital-datalist" placeholder="Type hospital name, e.g. Dhaka Medical, Square, Chattogram..." />
+            <datalist id="hospital-datalist"></datalist>
+            <select id="search-hospital" class="mt-6">
+              <option value="">Or pick from all Bangladesh hospitals...</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="search-zila" data-i18n="lblZila">Zila (District)</label>
+            <select id="search-zila">
+              <option value="">All Bangladesh</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="search-upazila" data-i18n="lblUpazila">Upazila / Area (Marks Map)</label>
+            <select id="search-upazila">
+              <option value="">Select Area / Upazila</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="search-radius">Radius: <strong id="radius-value-label">15 km</strong></label>
+            <input type="range" id="search-radius" min="1" max="50" value="15" />
+          </div>
+
+          <div class="field search-cta">
+            <button id="run-search-btn" class="btn btn-primary" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span data-i18n="btnSearch">Find Nearby Donors</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="search-toggles">
+          <label class="toggle-chip"><input type="checkbox" id="filter-compatible" checked /> <span data-i18n="tglCompatible">Include compatible groups</span></label>
+          <label class="toggle-chip"><input type="checkbox" id="filter-eligible" checked /> <span data-i18n="tglEligible">Medically eligible only</span></label>
+          <label class="toggle-chip"><input type="checkbox" id="filter-verified" /> <span data-i18n="tglVerified">Verified users only</span></label>
+          <button id="use-gps-center-btn" class="link-btn" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="9"/></svg>
+            <span data-i18n="btnGpsCenter">Center on my verified GPS</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Split Workspace: Ranked Results (Sign-in Required) + Interactive Bangladesh Map -->
+      <div class="map-split reveal-on-scroll">
+        <div class="results-column">
+          <div class="column-head">
+            <h2 data-i18n="resultsHeading">Nearby Eligible Donors</h2>
+            <span id="results-count-badge" class="count-badge">0 found</span>
+          </div>
+          <div class="privacy-banner">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+            <div><strong>Privacy &amp; Girls' Shield:</strong> Female donors' phones are always protected. Direct phone shows only if a donor opted in.</div>
+          </div>
+
+          <!-- Sign-in Required Lock for Finding Blood -->
+          <div id="search-signin-gate" class="signin-lock-box hidden">
+            <div class="lock-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3>Sign In Required to Find &amp; Notify Donors</h3>
+            <p class="muted-note">To protect donor privacy and prevent spam, please sign in or register with your verified email, phone, and NID to view nearby donors and send Email/SMS alerts.</p>
+            <button id="search-signin-btn" class="btn btn-emerald" type="button">Sign In / Register to Find Blood</button>
+          </div>
+
+          <div id="donor-results-list" class="donor-list"></div>
+          <div class="results-footer-actions">
+            <button class="btn btn-primary btn-block" id="jump-to-request-btn" type="button">
+              Create Emergency Request for This Hospital &rarr;
+            </button>
+          </div>
+        </div>
+
+        <div class="map-column">
+          <div class="map-toolbar">
+            <span><strong>Bangladesh Hospital &amp; Donor Map</strong> — Click any hospital pin or select Zila/Upazila to mark &amp; search.</span>
+            <div class="map-legend">
+              <span><i class="dot dot-hosp"></i> Hospital</span>
+              <span><i class="dot dot-exact"></i> Exact Match</span>
+              <span><i class="dot dot-compat"></i> Compatible</span>
+            </div>
+          </div>
+          <div id="raktolink-map" class="leaflet-canvas" aria-label="Bangladesh hospital and donor radius map"></div>
+        </div>
+      </div>
+
+      <!-- Interactive Blood Compatibility Visualizer -->
+      <div class="compat-card reveal-on-scroll">
+        <div class="compat-head">
+          <div>
+            <h3 data-i18n="compatTitle">Interactive ABO / Rh Compatibility Guide</h3>
+            <p data-i18n="compatSub">Select a patient blood group to see which donor types are safe (exact match prioritized first).</p>
+          </div>
+          <div id="compat-selector" class="compat-pills"></div>
+        </div>
+        <div id="compat-matrix-output" class="compat-output"></div>
+      </div>
+    </section>
+
+    <!-- SECTION: EMERGENCY REQUEST + LIVE TRACKING -->
+    <section id="view-request" class="view">
+      <div class="view-hero-strip view-hero-request">
+        <div class="view-hero-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+            <path d="M12 11v4" /><path d="M10 13h4" />
+          </svg>
+        </div>
+        <div class="view-hero-copy">
+          <h3>Emergency Dispatch &amp; Scheduled Blood Booking</h3>
+          <p>Search any verified Bangladesh hospital, schedule an exact arrival window, and track live donor responses.</p>
+        </div>
+        <div class="view-hero-pills">
+          <span class="accent-pill accent-pill-sky">Smart AI Matching</span>
+          <span class="accent-pill accent-pill-red">Live Escalation</span>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel panel-accent-crimson">
+          <div class="panel-head">
+            <h2 data-i18n="newReqTitle">Publish Emergency Blood Request</h2>
+            <span class="badge badge-red">Under 60s Flow</span>
+          </div>
+
+          <div class="smart-paste-box">
+            <label for="free-text-input">Paste a Bangla or English emergency message (Smart Auto-Fill)</label>
+            <textarea id="free-text-input" rows="2" placeholder="Example: Urgent O- 2 bags needed at Dhaka Medical College ICU, contact 01712345678"></textarea>
+            <div class="smart-paste-actions">
+              <button id="parse-text-btn" class="btn btn-outline btn-sm" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                <span>Auto-fill Form from Text</span>
+              </button>
+              <span id="parse-status" class="muted-note"></span>
+            </div>
+          </div>
+
+          <form id="blood-request-form" class="form-stack">
+            <div class="field">
+              <label for="req-blood-group">Blood Group *</label>
+              <div id="req-bg-pills" class="bg-pill-group" role="group" aria-label="Select required blood group"></div>
+              <select id="req-blood-group" class="sr-select" required aria-hidden="true" tabindex="-1">
+                <option value="O-">O-</option><option value="O+">O+</option>
+                <option value="A-">A-</option><option value="A+">A+</option>
+                <option value="B-">B-</option><option value="B+" selected>B+</option>
+                <option value="AB-">AB-</option><option value="AB+">AB+</option>
+              </select>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="req-units">Units Needed *</label>
+                <input type="number" id="req-units" min="1" max="10" value="1" required />
+              </div>
+              <div class="field">
+                <label for="req-urgency">Urgency *</label>
+                <select id="req-urgency">
+                  <option value="critical">Critical (10m escalation)</option>
+                  <option value="urgent" selected>Urgent (30m escalation)</option>
+                  <option value="planned">Planned (2h escalation)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="req-alert-mode">Who to Alert</label>
+                <select id="req-alert-mode">
+                  <option value="best_n" selected>Smart AI Best N Donors</option>
+                  <option value="all_eligible">All Eligible in Radius (Capped)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="req-hospital-text">Hospital *</label>
+                <div id="req-hospital-combobox" class="hospital-combobox">
+                  <div class="hospital-input-wrap">
+                    <svg class="hospital-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 6v4"/><path d="M14 14h-4"/><path d="M14 18h-4"/><path d="M14 8h-4"/>
+                      <path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/>
+                      <path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/>
+                    </svg>
+                    <input type="text" id="req-hospital-text" placeholder="Search or pick hospital (e.g. Dhaka Medical)..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="req-hospital-dropdown" aria-autocomplete="list" />
+                    <button type="button" id="req-hospital-clear" class="hospital-clear-btn hidden" aria-label="Clear selected hospital" title="Clear">&times;</button>
+                    <button type="button" id="req-hospital-toggle" class="hospital-toggle-btn" aria-label="Show hospital list" title="Show hospital list">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                  </div>
+                  <div id="req-hospital-dropdown" class="hospital-dropdown hidden" role="listbox" aria-label="Hospitals"></div>
+                  <select id="req-hospital" class="sr-select" required aria-hidden="true" tabindex="-1"></select>
+                </div>
+                <div id="req-hospital-selected-badge" class="hospital-selected-pill hidden"></div>
+              </div>
+            </div>
+
+            <div class="schedule-card">
+              <div class="schedule-card-head">
+                <div class="schedule-card-title">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <span>Schedule &amp; Arrival Window</span>
+                </div>
+                <span class="schedule-optional-tag">Optional &bull; Defaults to ASAP</span>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="req-needed-date">Booking / Needed Date</label>
+                  <div class="picker-field" data-picker-for="req-needed-date" role="button" tabindex="0" aria-label="Choose booking or needed date">
+                    <span class="picker-icon" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                    </span>
+                    <input type="date" id="req-needed-date" />
+                    <span class="picker-chevron" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                  </div>
+                  <div class="quick-chip-row" aria-label="Quick date presets">
+                    <button type="button" class="quick-chip" data-date-preset="today">Today</button>
+                    <button type="button" class="quick-chip" data-date-preset="tomorrow">Tomorrow</button>
+                    <button type="button" class="quick-chip is-active" data-date-preset="clear">ASAP (No date)</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="req-needed-time">Preferred Time</label>
+                  <div class="picker-field" data-picker-for="req-needed-time" role="button" tabindex="0" aria-label="Choose preferred time">
+                    <span class="picker-icon" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </span>
+                    <input type="time" id="req-needed-time" />
+                    <span class="picker-chevron" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                  </div>
+                  <div class="quick-chip-row" aria-label="Quick time presets">
+                    <button type="button" class="quick-chip" data-time-preset="+1h">+1 hr</button>
+                    <button type="button" class="quick-chip" data-time-preset="10:00">10:00 AM</button>
+                    <button type="button" class="quick-chip" data-time-preset="16:00">04:00 PM</button>
+                    <button type="button" class="quick-chip" data-time-preset="20:00">08:00 PM</button>
+                  </div>
+                </div>
+              </div>
+              <div id="req-datetime-summary" class="datetime-summary-pill">ASAP &mdash; Immediate Emergency Dispatch</div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="req-contact-name">Contact Person Name *</label>
+                <input type="text" id="req-contact-name" placeholder="Family or Ward Coordinator" required />
+              </div>
+              <div class="field">
+                <label for="req-contact-phone">Contact Phone * (Encrypted)</label>
+                <input type="tel" id="req-contact-phone" placeholder="+88017XXXXXXXX" required />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="req-note">Ward / Patient Note</label>
+              <input type="text" id="req-note" placeholder="e.g., Ward 4, Neurosurgery OT" />
+            </div>
+
+            <div id="guest-otp-box" class="guest-otp-box hidden">
+              <p><strong>Guest Email OTP Check:</strong> Verify your email once to prevent fake requests.</p>
+              <div class="form-row-2">
+                <input type="email" id="guest-otp-target" placeholder="Enter your email for OTP" />
+                <button id="guest-send-otp-btn" class="btn btn-outline btn-sm" type="button">Send Email OTP</button>
+              </div>
+              <div id="guest-otp-preview" class="dev-otp-note hidden"></div>
+              <div class="form-row-2">
+                <input type="text" id="guest-otp-code" placeholder="6-digit OTP code" />
+                <button id="guest-verify-otp-btn" class="btn btn-outline btn-sm" type="button">Verify OTP</button>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-lg btn-block" type="submit">Publish Request &amp; Alert Donors</button>
+          </form>
+          <div id="req-form-msg" class="feedback-msg"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 data-i18n="trackingTitle">Live Request Tracking</h2>
+            <button id="refresh-tracking-btn" class="btn btn-outline btn-sm" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+          <div class="field">
+            <label for="tracking-request-select">Select Active Request to Track</label>
+            <select id="tracking-request-select"></select>
+          </div>
+          <div id="tracking-detail-card" class="tracking-box">
+            <p class="muted-note">Select a request above to inspect live batch alerts, escalation radius, and accepted donor contacts.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Future Blood Booking Calendar -->
+      <div class="panel calendar-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Future Blood Booking Calendar</h2>
+            <p class="muted-note">Schedule planned blood needs (e.g. surgery, thalassemia, delivery) or click any date to view &amp; book.</p>
+          </div>
+          <div class="calendar-nav">
+            <button id="cal-prev-btn" class="btn btn-outline btn-sm" type="button" aria-label="Previous month">&larr;</button>
+            <strong id="cal-month-label" class="calendar-month-label">Month</strong>
+            <button id="cal-next-btn" class="btn btn-outline btn-sm" type="button" aria-label="Next month">&rarr;</button>
+            <button id="cal-today-btn" class="btn btn-outline btn-sm" type="button">Today</button>
+          </div>
+        </div>
+        <div class="calendar-split">
+          <div>
+            <div class="calendar-weekdays">
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+            </div>
+            <div id="booking-calendar-grid" class="calendar-grid"></div>
+          </div>
+          <div id="booking-calendar-day-detail" class="calendar-day-detail">
+            <p class="muted-note">Select a date on the calendar to inspect or create a future blood booking.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: LEADERBOARD -->
+    <section id="view-leaderboard" class="view">
+      <div class="view-hero-strip view-hero-gold">
+        <div class="view-hero-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+        </div>
+        <div class="view-hero-copy">
+          <h3 data-i18n="leaderboardTitle">Top Blood Donors Leaderboard</h3>
+          <p data-i18n="leaderboardSub">Honoring verified heroes saving lives across Bangladesh. False promises result in Untrust warnings (2 warnings = permanent ban).</p>
+        </div>
+        <div class="view-hero-pills">
+          <span class="accent-pill accent-pill-amber">Verified Heroes</span>
+          <button id="refresh-leaderboard-btn" class="btn btn-outline btn-sm" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel panel-accent-amber">
+        <div id="leaderboard-podium" class="podium-grid"></div>
+        <div id="leaderboard-list" class="stack-list mt-16"></div>
+      </div>
+    </section>
+
+    <!-- SECTION: MY PROFILE & DONOR HUB -->
+    <section id="view-donor" class="view">
+      <div class="view-hero-strip view-hero-emerald">
+        <div class="view-hero-icon" id="donor-hero-icon" aria-hidden="true">
+          <svg id="donor-hero-default-svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span id="donor-profile-avatar" class="profile-avatar-circle profile-avatar-lg hidden"></span>
+        </div>
+        <div class="view-hero-copy">
+          <h3>My Profile, Privacy Shield &amp; Donor Hub</h3>
+          <p>Control your emergency alert inbox, encrypted chat, quiet hours, and contact visibility in one secure place.</p>
+        </div>
+        <div class="view-hero-pills">
+          <span class="accent-pill accent-pill-emerald">AES-256 Encrypted</span>
+          <span class="accent-pill accent-pill-sky">Privacy Controls</span>
+        </div>
+      </div>
+
+      <div id="donor-auth-prompt" class="panel center-panel panel-accent-emerald">
+        <div class="lock-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <h2>Sign in to Access Your Profile &amp; Donor Hub</h2>
+        <p class="muted-note">Manage your location (Zila/Upazila/Area), show/hide your phone &amp; email, view nearby blood alerts, and track your donations.</p>
+        <button id="donor-login-cta" class="btn btn-emerald" type="button">Sign In or Register as Donor</button>
+      </div>
+
+      <div id="donor-dashboard-content" class="hidden">
+        <div class="dash-cards" id="donor-summary-cards"></div>
+        <div class="two-col">
+          <div class="panel">
+            <h3 data-i18n="alertsInboxTitle">Nearby Blood Alerts Inbox (Accept / Decline)</h3>
+            <p class="muted-note" data-i18n="alertsInboxSub">Declining has zero penalty. Accepting opens Encrypted Chat and shares your contact with the patient's family.</p>
+            <div id="donor-alerts-list" class="stack-list"></div>
+          </div>
+
+          <div class="panel">
+            <h3 data-i18n="profileTitle">My Profile, Location &amp; Privacy Settings</h3>
+            <form id="donor-privacy-form" class="form-stack">
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="dp-name">Full Name</label>
+                  <input type="text" id="dp-name" required />
+                </div>
+                <div class="field">
+                  <label for="dp-bg">Blood Group</label>
+                  <select id="dp-bg">
+                    <option>O+</option><option>O-</option><option>A+</option><option>A-</option>
+                    <option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="dp-zila">Zila (District)</label>
+                  <select id="dp-zila"></select>
+                </div>
+                <div class="field">
+                  <label for="dp-upazila">Upazila / Area (Updates Map Pin)</label>
+                  <select id="dp-upazila"></select>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="dp-availability">Availability Status</label>
+                  <select id="dp-availability">
+                    <option value="available">Available for Emergency Alerts</option>
+                    <option value="unavailable">Temporarily Unavailable</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="dp-last-donation">Last Donation Date</label>
+                  <input type="date" id="dp-last-donation" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="dp-quiet-start">Quiet Hours Start</label>
+                  <input type="time" id="dp-quiet-start" />
+                </div>
+                <div class="field">
+                  <label for="dp-quiet-end">Quiet Hours End</label>
+                  <input type="time" id="dp-quiet-end" />
+                </div>
+              </div>
+
+              <div class="privacy-controls-box">
+                <strong>Contact Visibility &amp; Privacy</strong>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="dp-show-phone" />
+                  <span>Show my phone number directly to signed-in blood finders</span>
+                </label>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="dp-show-email" />
+                  <span>Show my email address to signed-in blood finders</span>
+                </label>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="dp-hidden-search" />
+                  <span>Hide my profile from public radius search</span>
+                </label>
+                <div id="dp-girls-shield-note" class="privacy-shield-note hidden">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                  <div><strong>Girls' Privacy Shield Active:</strong> For your safety, your phone number is never displayed directly in search results even if toggled on. Blood finders must use "Notify" so you decide when to accept.</div>
+                </div>
+              </div>
+
+              <button class="btn btn-emerald" type="submit">Save Profile &amp; Privacy Settings</button>
+              <div id="dp-save-msg" class="feedback-msg"></div>
+            </form>
+            <hr class="divider" />
+            <div class="danger-zone">
+              <button id="logout-all-btn" class="btn btn-outline btn-sm" type="button">Log Out of All Devices</button>
+              <button id="delete-account-btn" class="btn btn-danger btn-sm" type="button">Delete &amp; Anonymize My Data</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel mt-16">
+          <div class="panel-head">
+            <h3 data-i18n="healthAdviceTitle">Post-Donation Health &amp; Advice Mail</h3>
+            <span class="badge">Automated Care</span>
+          </div>
+          <div id="donor-notifications-list" class="stack-list"></div>
+        </div>
+
+        <div class="panel mt-16">
+          <h3 data-i18n="historyTitle">Donation History &amp; Trust Warnings</h3>
+          <div id="donor-history-list" class="stack-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: STATISTICS -->
+    <section id="view-stats" class="view">
+      <div class="view-hero-strip view-hero-sky">
+        <div class="view-hero-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+        </div>
+        <div class="view-hero-copy">
+          <h3>RaktoLink Network Pulse &amp; Coverage</h3>
+          <p>Real-time emergency response velocity, active verified hospitals, and regional donor availability across Bangladesh.</p>
+        </div>
+        <div class="view-hero-pills">
+          <span class="accent-pill accent-pill-sky">Live Telemetry</span>
+          <button id="refresh-stats-btn" class="btn btn-outline btn-sm" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel panel-accent-sky">
+        <div id="stats-grid" class="dash-cards"></div>
+        <h3 class="mt-16">Active Donors by Area</h3>
+        <div id="stats-area-bars" class="area-bars"></div>
+      </div>
+    </section>
+
+    <!-- SECTION: ADMIN -->
+    <section id="view-admin" class="view">
+      <div class="view-hero-strip view-hero-crimson">
+        <div class="view-hero-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <div class="view-hero-copy">
+          <h3>Admin Governance, Reports &amp; Audit Log</h3>
+          <p>Monitor flagged requests, review untrust appeals, and inspect append-only IP-masked security logs.</p>
+        </div>
+        <div class="view-hero-pills">
+          <span class="accent-pill accent-pill-red">Audit Protected</span>
+          <button id="refresh-admin-btn" class="btn btn-outline btn-sm" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel panel-accent-crimson">
+        <div id="admin-overview-body"></div>
+      </div>
+    </section>
+
+    <!-- SECTION: ONE-TAP ALERT LANDING -->
+    <section id="view-one-tap-alert" class="view">
+      <div class="panel center-panel" id="one-tap-alert-card"></div>
+    </section>
+  </main>
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card animate-pop">
+      <div class="modal-head">
+        <h3>RaktoLink Verified Account</h3>
+        <button id="auth-close-btn" class="icon-pill" type="button" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-auth-tab="login" type="button">Sign In</button>
+        <button class="auth-tab" data-auth-tab="register" type="button">Register (Verified)</button>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <div class="field">
+          <label for="login-identifier">Email or Phone</label>
+          <input type="text" id="login-identifier" placeholder="tanvir@raktolink.demo" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" required />
+        </div>
+        <button class="btn btn-emerald btn-block" type="submit">Sign In</button>
+        <button id="forgot-password-link" class="btn btn-outline btn-sm" type="button">Forgot Password?</button>
+        <div class="demo-creds">
+          <strong>Demo accounts:</strong><br/>
+          Donor/Requester: <code>tanvir@raktolink.demo</code> / <code>Demo@Rakto2026</code><br/>
+          Admin: <code>admin@raktolink.demo</code> / <code>Admin@Rakto2026</code>
+        </div>
+      </form>
+
+      <form id="forgot-password-form" class="form-stack hidden">
+        <p class="muted-note">Enter your registered email address and we will send a secure password reset link.</p>
+        <div class="field">
+          <label for="forgot-email">Email Address *</label>
+          <input type="email" id="forgot-email" placeholder="you@example.com" required />
+        </div>
+        <button class="btn btn-emerald btn-block" type="submit">Send Password Reset Email</button>
+        <button id="back-to-login-btn" class="btn btn-outline btn-sm" type="button">Back to Sign In</button>
+      </form>
+
+      <form id="reset-password-form" class="form-stack hidden">
+        <p class="muted-note">Set a new password for your RoktoLink account.</p>
+        <div class="field">
+          <label for="reset-new-password">New Password (min 8 chars) *</label>
+          <input type="password" id="reset-new-password" minlength="8" required />
+        </div>
+        <button class="btn btn-emerald btn-block" type="submit">Update Password</button>
+      </form>
+
+      <form id="register-form" class="form-stack hidden">
+        <div class="field">
+          <label for="reg-name">Full Name *</label>
+          <input type="text" id="reg-name" placeholder="Your full legal name" required />
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label for="reg-email">Email * (OTP sent here)</label><input type="email" id="reg-email" placeholder="you@example.com" required /></div>
+          <div class="field"><label for="reg-phone">Phone Number *</label><input type="tel" id="reg-phone" placeholder="+88017XXXXXXXX" required /></div>
+        </div>
+        <div class="manual-loc-box">
+          <div class="manual-loc-tabs">
+            <button type="button" class="pill-btn active" data-reg-loc-mode="manual">Manual Location</button>
+            <button type="button" class="pill-btn" data-reg-loc-mode="list">Zila / Area List</button>
+          </div>
+          <div id="reg-loc-manual-panel" class="form-stack">
+            <div class="field">
+              <label for="reg-manual-location">Manual Area / Address *</label>
+              <input type="text" id="reg-manual-location" placeholder="e.g., Mirpur-10, Road 4, Dhaka" required />
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="reg-manual-lat">Latitude (Optional)</label><input type="number" step="any" id="reg-manual-lat" placeholder="23.8069" /></div>
+              <div class="field"><label for="reg-manual-lng">Longitude (Optional)</label><input type="number" step="any" id="reg-manual-lng" placeholder="90.3687" /></div>
+            </div>
+          </div>
+          <div id="reg-loc-list-panel" class="form-row-2 hidden">
+            <div class="field">
+              <label for="reg-zila">Zila (District)</label>
+              <select id="reg-zila"></select>
+            </div>
+            <div class="field">
+              <label for="reg-area">Upazila / Area</label>
+              <select id="reg-area"></select>
+            </div>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="reg-bg">Blood Group *</label>
+            <select id="reg-bg">
+              <option>O+</option><option>O-</option><option>A+</option><option>A-</option>
+              <option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="reg-gender">Gender * (Girls' Privacy Shield)</label>
+            <select id="reg-gender">
+              <option value="male">Male</option>
+              <option value="female">Female (Extra Privacy)</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label for="reg-dob">Date of Birth *</label><input type="date" id="reg-dob" value="1998-04-12" required /></div>
+          <div class="field"><label for="reg-password">Password (min 8 chars) *</label><input type="password" id="reg-password" minlength="8" required /></div>
+        </div>
+        <label class="toggle-chip"><input type="checkbox" id="reg-health" checked /> <span>Self-declare healthy &amp; eligible age (18–60, &ge;50 kg)</span></label>
+        <button class="btn btn-emerald btn-block" type="submit">Create Account &amp; Send Email OTP</button>
+      </form>
+
+      <div id="register-otp-verify" class="form-stack hidden">
+        <p class="muted-note">Enter the 6-digit OTP sent to your <strong>email address</strong> to verify your account.</p>
+        <div id="reg-otp-preview" class="dev-otp-note hidden"></div>
+        <input type="text" id="reg-otp-code" placeholder="6-digit Email OTP" />
+        <button id="reg-otp-confirm-btn" class="btn btn-emerald btn-block" type="button">Verify Email OTP &amp; Activate</button>
+      </div>
+
+      <div id="auth-msg" class="feedback-msg"></div>
+    </div>
+  </div>
+
+  <!-- Encrypted Donor-Receiver Chat Modal -->
+  <div id="chat-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chat-modal-title">
+    <div class="modal-card modal-chat animate-pop">
+      <div class="modal-head">
+        <div>
+          <h3 id="chat-modal-title" data-i18n="chatTitle">Encrypted Donor–Receiver Channel</h3>
+          <small id="chat-modal-subtitle" class="muted-note">AES-256-GCM Encrypted • Live</small>
+        </div>
+        <button id="chat-close-btn" class="icon-pill" type="button" aria-label="Close chat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="chat-e2e-banner">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>Messages are encrypted with AES-256-GCM and visible only to the matched donor &amp; requester.</span>
+      </div>
+      <div id="chat-messages-list" class="chat-messages-list"></div>
+      <form id="chat-send-form" class="chat-send-form">
+        <input type="text" id="chat-input" placeholder="Type encrypted message..." maxlength="1000" required />
+        <button class="btn btn-emerald" type="submit">Send</button>
+      </form>
+      <div id="chat-msg-error" class="feedback-msg"></div>
+    </div>
+  </div>
+
+  <!-- Full Terms & Conditions Modal -->
+  <div id="terms-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide animate-pop">
+      <div class="modal-head">
+        <h3>RoktoLink Terms &amp; Conditions / শর্তাবলি</h3>
+        <button id="terms-close-btn" class="icon-pill" type="button" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="terms-modal-body" class="gate-terms-scroll"></div>
+    </div>
+  </div>
+
+  <!-- News Accident & Hospital Help Desk / Blood Bank Emergency Modal -->
+  <div id="accident-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="accident-modal-title">
+    <div class="modal-card modal-wide animate-pop">
+      <div class="modal-head">
+        <div>
+          <span class="badge badge-red">NEWS ACCIDENT EMERGENCY BROADCAST</span>
+          <h3 id="accident-modal-title" style="margin-top:6px;">Hospital Trauma &amp; Blood Bank Dispatch</h3>
+        </div>
+        <button id="accident-close-btn" class="icon-pill" type="button" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="accident-modal-body" class="accident-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Blood Request Details Modal -->
+  <div id="request-details-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="req-details-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <div>
+          <span class="hsc-tag-green">BLOOD REQUEST DETAILS</span>
+          <h3 id="req-details-title" style="margin-top:4px;">Loading Request...</h3>
+        </div>
+        <button id="req-details-close-btn" class="icon-pill" type="button" aria-label="Close details modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="request-details-body" class="req-details-body">
+        <p class="muted-note">Loading request details...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- RoktoBot AI Blood Assistant Widget -->
+  <div id="roktobot-widget" class="roktobot-widget">
+    <button id="roktobot-toggle-btn" class="roktobot-fab" type="button" aria-label="Ask RoktoBot AI Blood Assistant" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+        <path d="M9.5 14.5c1.2 1 3.8 1 5 0"/>
+      </svg>
+      <span>RoktoBot AI</span>
+    </button>
+    <div id="roktobot-drawer" class="roktobot-drawer hidden" role="dialog" aria-label="RoktoBot Blood Care Assistant">
+      <div class="roktobot-head">
+        <div>
+          <strong>RoktoBot AI</strong>
+          <small>Smart Query-Only Blood &amp; Care Assistant (EN / বাংলা)</small>
+        </div>
+        <div class="roktobot-head-actions">
+          <button id="roktobot-clear-btn" class="icon-pill" type="button" title="Clear chat" aria-label="Clear chat">Clear</button>
+          <button id="roktobot-close-btn" class="icon-pill" type="button" aria-label="Close RoktoBot">&times;</button>
+        </div>
+      </div>
+      <div class="roktobot-quick-chips">
+        <button type="button" class="quick-chip" data-bot-q="Can I donate if I have the flu?">Flu</button>
+        <button type="button" class="quick-chip" data-bot-q="Who can donate to O-?">O- Compatibility</button>
+        <button type="button" class="quick-chip" data-bot-q="Can I donate after taking antibiotics?">Antibiotics</button>
+        <button type="button" class="quick-chip" data-bot-q="When can I donate after dengue?">Dengue</button>
+        <button type="button" class="quick-chip" data-bot-q="What is the age and weight requirement?">Age &amp; Weight</button>
+        <button type="button" class="quick-chip" data-bot-q="How many days between blood donations?">Interval</button>
+        <button type="button" class="quick-chip" data-bot-q="Can I donate after a tattoo or piercing?">Tattoo</button>
+        <button type="button" class="quick-chip" data-bot-q="Can I donate after a vaccine?">Vaccine</button>
+        <button type="button" class="quick-chip" data-bot-q="Can I donate during menstruation?">Period</button>
+        <button type="button" class="quick-chip" data-bot-q="What should I eat after donating?">Post-Care</button>
+        <button type="button" class="quick-chip" data-bot-q="How does Girls' Privacy Shield work?">Girls' Privacy</button>
+        <button type="button" class="quick-chip" data-bot-q="What is the emergency ambulance number?">999 Emergency</button>
+        <button type="button" class="quick-chip" data-bot-q="রক্তদানের বয়স ও ওজন কত হতে হবে?">বাংলা প্রশ্ন</button>
+      </div>
+      <div id="roktobot-messages" class="roktobot-messages">
+        <div class="roktobot-msg bot">
+          <div>Hello! Ask me any specific blood question (e.g., flu, antibiotics, O-, age/weight) and I will answer only what you asked.</div>
+        </div>
+      </div>
+      <form id="roktobot-form" class="roktobot-form">
+        <input type="text" id="roktobot-input" placeholder="Ask any blood-related question..." maxlength="400" required />
+        <button class="btn btn-emerald btn-sm" type="submit">Ask</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <button data-nav="search" class="active">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+      <small>Map</small>
+    </button>
+    <button data-nav="request">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+      <small>Request</small>
+    </button>
+    <button data-nav="leaderboard">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+      <small>Leaders</small>
+    </button>
+    <button data-nav="donor">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <small>Profile</small>
+    </button>
+  </nav>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><strong>Medical &amp; Liability Disclaimer:</strong> RaktoLink is a volunteer coordination platform only. Hospital blood grouping, cross-matching, and pathogen screening are mandatory. Users assume all risks; RaktoLink holds zero liability.</p>
+      <p class="footer-sub">
+        AES-256-GCM Encrypted PII &amp; Email OTP &bull; Girls' Privacy Shield &bull; 2-Warning Auto-Ban &bull;
+        <button id="open-terms-modal-btn" class="link-btn" type="button" data-i18n="termsBtn">Terms &amp; Conditions</button>
+      </p>
+    </div>
+  </footer>
+
+  <script src="/lib/leaflet/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="/js/env.js"></script>
+  <script src="/js/supabase-client.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/map.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1,
+    "name": "Dhaka Medical College Hospital",
+    "name_bn": "ঢাকা মেডিক্যাল কলেজ হাসপাতাল",
+    "lat": 23.7345,
+    "lng": 90.3938,
+    "address": "Sher-e-Bangla Nagar, Dhaka",
+    "area_name": "Dhaka South",
+    "upazila": "Dhanmondi",
+    "zila": "Dhaka"
+  },
+  {
+    "id": 2,
+    "name": "Bangabandhu Sheikh Mujib Medical University",
+    "name_bn": "বঙ্গবন্ধু শেখ মুজিব মেডিকেল ইউনিভার্সিটি",
+    "lat": 23.7953,
+    "lng": 90.3719,
+    "address": "Sher-e-Bangla Nagar, Dhaka",
+    "area_name": "Dhaka North",
+    "upazila": "Mohammadpur",
+    "zila": "Dhaka"
+  },
+  {
+    "id": 3,
+    "name": "Chittagong Medical College Hospital",
+    "name_bn": "চিটাগং মেডিক্যাল কলেজ হাসপাতাল",
+    "lat": 22.3315,
+    "lng": 91.7960,
+    "address": "Nasirabad, Chattogram",
+    "area_name": "Chittagong Central",
+    "upazila": "Nasirabad",
+    "zila": "Chattogram"
+  }
+]

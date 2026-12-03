@@ -1,0 +1,2688 @@
+(() => {
+  const BLOOD_GROUPS = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
+  const COMPAT_MAP = {
+    'O-': ['O-'],
+    'O+': ['O+', 'O-'],
+    'A-': ['A-', 'O-'],
+    'A+': ['A+', 'A-', 'O+', 'O-'],
+    'B-': ['B-', 'O-'],
+    'B+': ['B+', 'B-', 'O+', 'O-'],
+    'AB-': ['AB-', 'A-', 'B-', 'O-'],
+    'AB+': ['AB+', 'AB-', 'A+', 'A-', 'B+', 'B-', 'O+', 'O-'],
+  };
+
+  function toLocalDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function toLocalMonthStr(d = new Date()) {
+    return toLocalDateStr(d).slice(0, 7);
+  }
+
+  function toLocalTimeStr(d = new Date()) {
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  const state = {
+    lang: 'en',
+    user: null,
+    isGuest: false,
+    hospitals: [],
+    areas: [],
+    termsDoc: null,
+    verifiedCenter: null,
+    searchCenter: { lat: 23.7392, lng: 90.3948 },
+    termsVersion: '2026.2',
+    activeChatAlertId: null,
+    eventSource: null,
+    calendarMonth: toLocalMonthStr(),
+    calendarSelectedDate: toLocalDateStr(),
+    calendarRequests: [],
+    openRequests: [],
+    avatarColor: null,
+  };
+
+  const AVATAR_PALETTE = [
+    '#e11d48',
+    '#059669',
+    '#2563eb',
+    '#7c3aed',
+    '#d97706',
+    '#0891b2',
+    '#db2777',
+    '#4f46e5',
+    '#0d9488',
+    '#ea580c',
+  ];
+
+  function getUserInitial(user) {
+    const raw = (user?.name || user?.nameMasked || 'U').trim();
+    const firstWord = raw.split(/\s+/)[0] || raw;
+    return firstWord.charAt(0).toUpperCase() || 'U';
+  }
+
+  function getUserAvatarColor(user) {
+    if (!user) return AVATAR_PALETTE[0];
+    if (state.avatarColor && state.avatarColorUserId === user.id) {
+      return state.avatarColor;
+    }
+    const randomColor = AVATAR_PALETTE[Math.floor(Math.random() * AVATAR_PALETTE.length)];
+    state.avatarColor = randomColor;
+    state.avatarColorUserId = user.id;
+    return randomColor;
+  }
+
+  const ICONS = {
+    check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    shield: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>',
+    warn: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+    phone: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+    mail: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+    award: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
+    moon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+    sun: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
+  };
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function applyLanguage(lang) {
+    state.lang = lang;
+    const dict = window.RAKTOLINK_I18N[lang] || window.RAKTOLINK_I18N.en;
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[key]) el.textContent = dict[key];
+    });
+    renderTermsContent();
+    if (typeof updateAuthUi === 'function') updateAuthUi();
+  }
+
+  function renderTermsContent() {
+    const t = state.termsDoc;
+    if (!t) return;
+    const isBn = state.lang === 'bn';
+    const disclaimer = isBn ? t.medicalDisclaimer : (t.medicalDisclaimerEn || t.medicalDisclaimer);
+    const termsList = isBn ? t.termsAndConditions : (t.termsAndConditionsEn || t.termsAndConditions);
+    const privacyList = isBn ? t.privacyCommitments : (t.privacyCommitmentsEn || t.privacyCommitments);
+    const liability = isBn ? t.liabilityLimitation : (t.liabilityLimitationEn || t.liabilityLimitation);
+
+    const gateDisc = document.getElementById('gate-disclaimer-text');
+    if (gateDisc) gateDisc.textContent = disclaimer;
+
+    const html = `
+      <p><strong>${isBn ? 'চিকিৎসা সতর্কবার্তা:' : 'Medical Disclaimer:'}</strong> ${esc(disclaimer)}</p>
+      <ul>${(termsList || []).map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
+      <p><strong>${isBn ? 'গোপনীয়তা প্রতিশ্রুতি:' : 'Privacy Commitments:'}</strong></p>
+      <ul>${(privacyList || []).map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
+      <p><strong>${esc(liability)}</strong></p>
+    `;
+
+    const gateTermsEl = document.getElementById('gate-terms-list');
+    if (gateTermsEl) gateTermsEl.innerHTML = html;
+    const modalBody = document.getElementById('terms-modal-body');
+    if (modalBody) modalBody.innerHTML = html;
+  }
+
+  function switchView(viewName, opts = {}) {
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+    const target = document.getElementById(`view-${viewName}`);
+    if (target) target.classList.add('active');
+
+    document.querySelectorAll('[data-nav]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-nav') === viewName);
+    });
+
+    if (viewName === 'search') window.RaktoMap.invalidate();
+    if (viewName === 'request') {
+      loadTrackingList(opts.requestId || null);
+      loadBookingCalendar();
+    }
+    if (viewName === 'leaderboard') loadLeaderboard();
+    if (viewName === 'donor') loadDonorHub();
+    if (viewName === 'stats') loadStatsView();
+    if (viewName === 'admin') loadAdminView();
+  }
+
+  async function initGate() {
+    const overlay = document.getElementById('access-gate-overlay');
+    const terms = await window.RaktoApi.request('/access/terms').catch(() => null);
+    if (terms) {
+      state.termsDoc = terms;
+      state.termsVersion = terms.version;
+      renderTermsContent();
+    }
+
+    if (window.RaktoApi.getAccessToken()) {
+      const status = await window.RaktoApi.request('/access/status').catch(() => ({ verified: false }));
+      if (status.verified) {
+        state.isGuest = Boolean(status.verification.isGuest);
+        state.verifiedCenter = {
+          lat: status.verification.latFuzzed,
+          lng: status.verification.lngFuzzed,
+          areaLabel: status.verification.areaLabel,
+        };
+        state.searchCenter = { lat: status.verification.latFuzzed, lng: status.verification.lngFuzzed };
+        overlay.classList.add('hidden');
+        showVerifiedPill(status.verification.areaLabel, state.isGuest);
+        await bootstrapApp();
+        return;
+      }
+      window.RaktoApi.setAccessToken('');
+    }
+    overlay.classList.remove('hidden');
+  }
+
+  function showVerifiedPill(areaLabel, isGuest = false) {
+    const pill = document.getElementById('verified-location-pill');
+    pill.textContent = isGuest ? 'Guest Mode (No Location)' : `✓ GPS Verified: ${areaLabel || 'Active'}`;
+    pill.classList.remove('hidden');
+  }
+
+  async function handleGuestEnter() {
+    const statusEl = document.getElementById('gate-status');
+    const btn = document.getElementById('gate-guest-btn');
+    btn.disabled = true;
+    statusEl.textContent = 'Entering Guest Mode...';
+    statusEl.style.color = 'var(--emerald-bright)';
+    try {
+      const data = await window.RaktoApi.request('/access/guest', {
+        method: 'POST',
+        body: JSON.stringify({
+          acceptedTerms: true,
+          termsVersion: state.termsVersion,
+        }),
+      });
+      window.RaktoApi.setAccessToken(data.accessToken);
+      state.isGuest = true;
+      state.verifiedCenter = {
+        lat: data.fuzzedCenter.lat,
+        lng: data.fuzzedCenter.lng,
+        areaLabel: 'Guest Mode',
+      };
+      state.searchCenter = { lat: data.fuzzedCenter.lat, lng: data.fuzzedCenter.lng };
+      document.getElementById('access-gate-overlay').classList.add('hidden');
+      showVerifiedPill('Guest Mode', true);
+      await bootstrapApp();
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.style.color = 'var(--crimson)';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handleGateVerify() {
+    const checkbox = document.getElementById('gate-terms-checkbox');
+    const statusEl = document.getElementById('gate-status');
+    const btn = document.getElementById('gate-verify-btn');
+
+    if (!checkbox.checked) {
+      statusEl.textContent = 'Please check the Terms & Conditions and Medical Disclaimer box first.';
+      statusEl.style.color = 'var(--crimson)';
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      statusEl.textContent = 'Geolocation is not supported by your browser.';
+      statusEl.style.color = 'var(--crimson)';
+      return;
+    }
+
+    btn.disabled = true;
+    statusEl.textContent = 'Requesting current GPS location for verification...';
+    statusEl.style.color = 'var(--amber)';
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const data = await window.RaktoApi.request('/access/verify-location', {
+            method: 'POST',
+            body: JSON.stringify({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              acceptedTerms: true,
+              termsVersion: state.termsVersion,
+            }),
+          });
+          window.RaktoApi.setAccessToken(data.accessToken);
+          state.verifiedCenter = {
+            lat: data.fuzzedCenter.lat,
+            lng: data.fuzzedCenter.lng,
+            areaLabel: data.verifiedArea?.name || 'Verified',
+          };
+          state.searchCenter = { lat: data.fuzzedCenter.lat, lng: data.fuzzedCenter.lng };
+          document.getElementById('access-gate-overlay').classList.add('hidden');
+          showVerifiedPill(state.verifiedCenter.areaLabel);
+          await bootstrapApp();
+        } catch (err) {
+          statusEl.textContent = err.message;
+          statusEl.style.color = 'var(--crimson)';
+        } finally {
+          btn.disabled = false;
+        }
+      },
+      (geoErr) => {
+        btn.disabled = false;
+        statusEl.textContent = `GPS permission failed (${geoErr.message}). You can allow location or select your Zila below to enter.`;
+        statusEl.style.color = 'var(--crimson)';
+        document.getElementById('gate-fallback-box')?.classList.remove('hidden');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  async function bootstrapApp() {
+    window.RaktoMap.init('raktolink-map', {
+      onHospitalPick: (hosp) => {
+        document.getElementById('search-hospital').value = String(hosp.id);
+        document.getElementById('search-hospital-text').value = hosp.name;
+        state.searchCenter = { lat: hosp.lat, lng: hosp.lng };
+        runDonorSearch();
+      },
+      onPinDrop: (lat, lng) => {
+        document.getElementById('search-hospital').value = '';
+        document.getElementById('search-hospital-text').value = '';
+        state.searchCenter = { lat, lng };
+        runDonorSearch();
+      },
+    });
+
+    const [hospRes, areaRes, statsRes] = await Promise.all([
+      window.RaktoApi.request('/hospitals'),
+      window.RaktoApi.request('/areas'),
+      window.RaktoApi.request('/stats'),
+    ]);
+
+    state.hospitals = hospRes.hospitals || [];
+    state.areas = areaRes.areas || [];
+    populateReferenceSelects();
+    window.RaktoMap.renderHospitals(state.hospitals, state.searchCenter);
+
+    document.getElementById('stat-donors').textContent = statsRes.activeDonors;
+    document.getElementById('stat-hospitals').textContent = statsRes.verifiedHospitals;
+    document.getElementById('stat-accept-time').textContent = `${statsRes.avgTimeToAcceptMinutes}m`;
+
+    await refreshCurrentUser();
+    await Promise.all([loadTicker(), runDonorSearch()]);
+    renderCompatibilityGuide('O-');
+    connectRealtimeStream();
+    checkHashRoute();
+  }
+
+  function connectRealtimeStream() {
+    const token = window.RaktoApi.getAccessToken();
+    if (!token || typeof EventSource === 'undefined') return;
+    if (state.eventSource) {
+      state.eventSource.close();
+      state.eventSource = null;
+    }
+
+    const es = new EventSource(`/api/v1/stream?accessToken=${encodeURIComponent(token)}`);
+    state.eventSource = es;
+
+    es.addEventListener('requests_updated', () => {
+      loadTicker();
+      if (document.getElementById('view-request')?.classList.contains('active')) {
+        loadTrackingList();
+      }
+      if (document.getElementById('view-donor')?.classList.contains('active')) {
+        loadDonorHub();
+      }
+    });
+
+    es.addEventListener('donor_notified', () => {
+      if (document.getElementById('view-donor')?.classList.contains('active')) {
+        loadDonorHub();
+      }
+    });
+
+    es.addEventListener('chat_message', (ev) => {
+      try {
+        const data = JSON.parse(ev.data || '{}');
+        if (state.activeChatAlertId && Number(data.alertId) === Number(state.activeChatAlertId)) {
+          loadChatMessages(state.activeChatAlertId);
+        }
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    });
+  }
+
+  function populateZilaAndUpazila(zilaEl, upazilaEl, includeAllOption = false) {
+    if (!zilaEl || !upazilaEl) return;
+    const zilas = state.areas.filter((a) => a.level === 'district');
+    zilaEl.innerHTML = includeAllOption ? '<option value="">All Bangladesh</option>' : '';
+    zilas.forEach((z) => {
+      zilaEl.add(new Option(`${z.name}${z.name_bn ? ` (${z.name_bn})` : ''}`, z.id));
+    });
+
+    const updateChildren = () => {
+      const zId = Number(zilaEl.value);
+      const children = zId
+        ? state.areas.filter((a) => Number(a.parent_id) === zId)
+        : state.areas.filter((a) => a.level === 'upazila' || a.level === 'area');
+
+      upazilaEl.innerHTML = includeAllOption ? '<option value="">Select Area / Upazila</option>' : '';
+      const list = children.length ? children : (zId ? [state.areas.find((a) => a.id === zId)].filter(Boolean) : []);
+      list.forEach((c) => {
+        upazilaEl.add(new Option(`${c.name}${c.name_bn ? ` (${c.name_bn})` : ''}`, c.id));
+      });
+    };
+
+    zilaEl.onchange = updateChildren;
+    updateChildren();
+  }
+
+  function populateReferenceSelects() {
+    const searchHosp = document.getElementById('search-hospital');
+    const reqHosp = document.getElementById('req-hospital');
+    const datalist = document.getElementById('hospital-datalist');
+
+    searchHosp.innerHTML = '<option value="">Or pick from all Bangladesh hospitals...</option>';
+    reqHosp.innerHTML = '<option value="">Select a hospital...</option>';
+    if (datalist) datalist.innerHTML = '';
+
+    state.hospitals.forEach((h) => {
+      searchHosp.add(new Option(`${h.name} (${h.area_name})`, h.id));
+      reqHosp.add(new Option(`${h.name} — ${h.area_name}`, h.id));
+      if (datalist) {
+        const opt = document.createElement('option');
+        opt.value = h.name;
+        datalist.appendChild(opt);
+      }
+    });
+    if (typeof syncReqHospitalDisplay === 'function') syncReqHospitalDisplay();
+
+    populateZilaAndUpazila(document.getElementById('search-zila'), document.getElementById('search-upazila'), true);
+    populateZilaAndUpazila(document.getElementById('reg-zila'), document.getElementById('reg-area'), false);
+    populateZilaAndUpazila(document.getElementById('dp-zila'), document.getElementById('dp-upazila'), false);
+  }
+
+  async function refreshCurrentUser() {
+    if (!window.RaktoApi.getAuthToken()) {
+      state.user = null;
+      updateAuthUi();
+      return;
+    }
+    try {
+      const { user } = await window.RaktoApi.request('/me');
+      state.user = user;
+    } catch {
+      window.RaktoApi.setAuthToken('');
+      state.user = null;
+    }
+    updateAuthUi();
+  }
+
+  function updateAuthUi() {
+    const btn = document.getElementById('auth-open-btn');
+    const profileBtn = document.getElementById('topbar-profile-btn');
+    const profileAvatar = document.getElementById('topbar-profile-avatar');
+    const profileName = document.getElementById('topbar-profile-name');
+    const donorHeroAvatar = document.getElementById('donor-profile-avatar');
+    const donorHeroDefaultSvg = document.getElementById('donor-hero-default-svg');
+    const adminNav = document.getElementById('nav-admin-btn');
+    const guestOtpBox = document.getElementById('guest-otp-box');
+    const signInGate = document.getElementById('search-signin-gate');
+    const listEl = document.getElementById('donor-results-list');
+    const registerPitch = document.getElementById('donor-register-pitch');
+    const activeDonatePanel = document.getElementById('donor-active-donate-panel');
+    const heroDonorBgBadge = document.getElementById('hero-donor-bg-badge');
+
+    if (state.user) {
+      const badge = state.user.isVerifiedUser ? ' ✓' : '';
+      const initial = getUserInitial(state.user);
+      const avatarBg = getUserAvatarColor(state.user);
+      const firstName = String(state.user.name || state.user.nameMasked || 'User').trim().split(/\s+/)[0];
+
+      if (profileBtn && profileAvatar && profileName) {
+        profileAvatar.textContent = initial;
+        profileAvatar.style.background = avatarBg;
+        profileName.textContent = `${firstName}${badge}`;
+        profileBtn.classList.remove('hidden');
+      }
+      if (donorHeroAvatar && donorHeroDefaultSvg) {
+        donorHeroAvatar.textContent = initial;
+        donorHeroAvatar.style.background = avatarBg;
+        donorHeroAvatar.classList.remove('hidden');
+        donorHeroDefaultSvg.classList.add('hidden');
+      }
+
+      btn.textContent = 'Sign Out';
+      btn.classList.add('btn-signout');
+      adminNav.classList.toggle('hidden', !state.user.roles?.admin);
+      guestOtpBox.classList.add('hidden');
+      if (signInGate) signInGate.classList.add('hidden');
+      if (listEl) listEl.classList.remove('hidden');
+
+      const isDonor = Boolean(state.user.roles?.donor && state.user.donor);
+      if (registerPitch) registerPitch.classList.toggle('hidden', isDonor);
+      if (activeDonatePanel) activeDonatePanel.classList.toggle('hidden', !isDonor);
+      if (heroDonorBgBadge) {
+        const myBg = state.user.donor?.bloodGroup || state.user.donor?.blood_group;
+        if (isDonor && myBg) {
+          heroDonorBgBadge.textContent = myBg;
+          heroDonorBgBadge.classList.remove('hidden');
+        } else {
+          heroDonorBgBadge.classList.add('hidden');
+        }
+      }
+    } else {
+      state.avatarColor = null;
+      state.avatarColorUserId = null;
+      if (profileBtn) profileBtn.classList.add('hidden');
+      if (donorHeroAvatar && donorHeroDefaultSvg) {
+        donorHeroAvatar.classList.add('hidden');
+        donorHeroDefaultSvg.classList.remove('hidden');
+      }
+      btn.textContent = (window.RAKTOLINK_I18N[state.lang] || window.RAKTOLINK_I18N.en).navAuth;
+      btn.classList.remove('btn-signout');
+      adminNav.classList.add('hidden');
+      guestOtpBox.classList.remove('hidden');
+      if (signInGate) signInGate.classList.remove('hidden');
+      if (listEl) listEl.innerHTML = '';
+      document.getElementById('results-count-badge').textContent = 'Sign in required';
+      if (registerPitch) registerPitch.classList.remove('hidden');
+      if (activeDonatePanel) activeDonatePanel.classList.add('hidden');
+      if (heroDonorBgBadge) heroDonorBgBadge.classList.add('hidden');
+    }
+
+    renderHomeDonateRequests();
+  }
+
+  function openAccidentModal(alertItem) {
+    const modal = document.getElementById('accident-modal');
+    const body = document.getElementById('accident-modal-body');
+    if (!modal || !body) return;
+
+    const h = alertItem.hospital || {};
+    body.innerHTML = `
+      <div class="accident-headline-card">
+        <div class="accident-source-row">
+          <span class="badge badge-red">${esc(alertItem.newsSource || 'Bangladesh News')}</span>
+          <small class="muted-note">${esc(String(alertItem.pubDate || '').slice(0, 22))}</small>
+        </div>
+        <h4>${esc(alertItem.title)}</h4>
+        ${alertItem.link ? `<a href="${esc(alertItem.link)}" target="_blank" rel="noopener noreferrer" class="accident-news-link">Read full news report &rarr;</a>` : ''}
+      </div>
+
+      ${
+        h.name
+          ? `<div class="accident-hospital-card">
+               <div class="accident-hosp-head">
+                 <div>
+                   <small class="muted-note">Matched Destination / Nearest Trauma Hospital</small>
+                   <h4>${esc(h.name)}</h4>
+                   ${h.nameBn ? `<div class="muted-note">${esc(h.nameBn)}</div>` : ''}
+                   ${h.areaName ? `<div class="muted-note">${esc(h.areaName)}</div>` : ''}
+                 </div>
+               </div>
+               <div class="accident-phone-grid">
+                 <a class="accident-phone-box" href="tel:${esc(h.helpDeskPhone || '999')}">
+                   <small>Hospital Help Desk</small>
+                   <strong>${esc(h.helpDeskPhone || '999')}</strong>
+                 </a>
+                 <a class="accident-phone-box accident-phone-blood" href="tel:${esc(h.bloodBankPhone || h.helpDeskPhone || '999')}">
+                   <small>Hospital Blood Bank</small>
+                   <strong>${esc(h.bloodBankPhone || h.helpDeskPhone || '999')}</strong>
+                 </a>
+                 <a class="accident-phone-box accident-phone-999" href="tel:999">
+                   <small>National Emergency</small>
+                   <strong>999</strong>
+                 </a>
+               </div>
+               <button type="button" id="accident-create-req-btn" class="btn btn-primary btn-block mt-12">Create Emergency Blood Request for This Hospital</button>
+             </div>`
+          : ''
+      }
+    `;
+
+    document.getElementById('accident-create-req-btn')?.addEventListener('click', () => {
+      if (h.id) {
+        document.getElementById('req-hospital').value = String(h.id);
+        syncReqHospitalDisplay();
+      }
+      modal.classList.add('hidden');
+      switchView('request');
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  async function loadTicker() {
+    const [reqRes, newsRes] = await Promise.allSettled([
+      window.RaktoApi.request('/requests/open'),
+      window.RaktoApi.request('/news/accidents'),
+    ]);
+    const requests = reqRes.status === 'fulfilled' ? reqRes.value.requests || [] : [];
+    const newsAlerts = newsRes.status === 'fulfilled' ? newsRes.value.alerts || [] : [];
+    state.openRequests = requests;
+    renderHomeDonateRequests();
+
+    const container = document.getElementById('ticker-items');
+    const heroList = document.getElementById('hero-live-requests');
+    const heroBadge = document.getElementById('hero-open-count-badge');
+
+    if (heroBadge) heroBadge.textContent = `● ${requests.length} Active`;
+
+    if (!requests.length && !newsAlerts.length) {
+      container.textContent = 'All emergency requests currently filled. Stay ready to save lives.';
+      if (heroList) heroList.innerHTML = '<div class="muted-note">No urgent requests right now.</div>';
+      return;
+    }
+
+    container.innerHTML = '';
+    const tickerReqs = requests.slice(0, 8);
+    const buildTickerPill = (r) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `ticker-pill ticker-pill-${r.urgency || 'urgent'}`;
+      btn.innerHTML = `
+        <span class="ticker-bg-chip">${esc(r.blood_group)}</span>
+        <svg class="ticker-pill-hosp-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 6v4"/><path d="M14 14h-4"/><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/>
+        </svg>
+        <span class="ticker-hosp-name">${esc(r.hospital_name || r.location_label)}</span>
+        <span class="ticker-units-tag">${r.units_accepted}/${r.units_needed}</span>
+      `;
+      btn.addEventListener('click', () => {
+        switchView('request', { requestId: r.id });
+      });
+      return btn;
+    };
+
+    const buildNewsPill = (a) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ticker-pill ticker-pill-news';
+      const hospLabel = a.hospital?.name ? ` → ${a.hospital.name}` : '';
+      const shortTitle = a.title.length > 52 ? `${a.title.slice(0, 49)}...` : a.title;
+      btn.innerHTML = `
+        <span class="ticker-news-chip">ACCIDENT</span>
+        <span class="ticker-hosp-name">${esc(shortTitle)}${esc(hospLabel)}</span>
+        ${a.hospital?.bloodBankPhone ? `<span class="ticker-units-tag">BB: ${esc(a.hospital.bloodBankPhone)}</span>` : ''}
+      `;
+      btn.addEventListener('click', () => openAccidentModal(a));
+      return btn;
+    };
+
+    const allNodes = [];
+    newsAlerts.slice(0, 3).forEach((a) => allNodes.push(buildNewsPill(a)));
+    tickerReqs.forEach((r) => allNodes.push(buildTickerPill(r)));
+
+    allNodes.forEach((node) => container.appendChild(node));
+    // Duplicate pills for seamless continuous marquee loop when multiple items exist
+    if (allNodes.length > 1) {
+      container.classList.add('is-marquee');
+      newsAlerts.slice(0, 3).forEach((a) => {
+        const clone = buildNewsPill(a);
+        clone.setAttribute('aria-hidden', 'true');
+        clone.tabIndex = -1;
+        container.appendChild(clone);
+      });
+      tickerReqs.forEach((r) => {
+        const clone = buildTickerPill(r);
+        clone.setAttribute('aria-hidden', 'true');
+        clone.tabIndex = -1;
+        container.appendChild(clone);
+      });
+    } else {
+      container.classList.remove('is-marquee');
+    }
+
+    if (heroList) {
+      heroList.innerHTML = requests
+        .slice(0, 3)
+        .map(
+          (r) => `
+        <div class="hsc-req-item" data-hero-req="${r.id}">
+          <div class="hsc-bg-pill">${esc(r.blood_group)}</div>
+          <div>
+            <strong>${esc(r.hospital_name || r.location_label)}</strong>
+            <small>${r.units_accepted}/${r.units_needed} bag(s) • ${esc(r.urgency)}</small>
+          </div>
+          ${
+            r.status === 'open'
+              ? `<button class="hsc-req-donate-btn" type="button" data-hero-donate="${r.id}">Donate</button>`
+              : '<span class="badge badge-green">Filled</span>'
+          }
+        </div>`
+        )
+        .join('');
+      heroList.querySelectorAll('[data-hero-req]').forEach((el) => {
+        el.addEventListener('click', () => {
+          openRequestDetailsModal(Number(el.getAttribute('data-hero-req')));
+        });
+      });
+      heroList.querySelectorAll('[data-hero-donate]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleDonateToRequest(Number(btn.getAttribute('data-hero-donate')));
+        });
+      });
+    }
+  }
+
+  function renderHomeDonateRequests() {
+    const listEl = document.getElementById('home-donate-requests-list');
+    if (!listEl) return;
+
+    const bgFilter = document.getElementById('home-req-bg-filter')?.value || '';
+    const compatOnly = document.getElementById('home-req-compat-only')?.checked || false;
+    const myBloodGroup = state.user?.donor?.bloodGroup || state.user?.donor?.blood_group || null;
+
+    let items = (state.openRequests || []).filter((r) => r.status === 'open');
+    if (bgFilter) {
+      items = items.filter((r) => r.blood_group === bgFilter);
+    }
+    if (compatOnly && myBloodGroup) {
+      items = items.filter((r) => (COMPAT_MAP[r.blood_group] || []).includes(myBloodGroup));
+    }
+
+    if (!items.length) {
+      listEl.innerHTML =
+        '<div class="muted-note home-req-empty">No matching open blood requests right now. Check back soon or adjust your filter.</div>';
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((r) => {
+        const urgencyBadge =
+          r.urgency === 'critical'
+            ? '<span class="badge badge-red">Critical</span>'
+            : r.urgency === 'urgent'
+            ? '<span class="badge badge-amber">Urgent</span>'
+            : '<span class="badge badge-green">Planned</span>';
+        const neededLabel = r.needed_by ? new Date(r.needed_by).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'ASAP';
+        const isCompat = myBloodGroup ? (COMPAT_MAP[r.blood_group] || []).includes(myBloodGroup) : null;
+        return `
+          <div class="home-req-row" data-home-row="${r.id}">
+            <div class="home-req-row-main">
+              <div class="hsc-bg-pill">${esc(r.blood_group)}</div>
+              <div class="home-req-row-info">
+                <strong>${esc(r.hospital_name || r.location_label)}</strong>
+                <small>#${r.id} &bull; ${r.units_accepted}/${r.units_needed} units &bull; Needed: ${esc(neededLabel)}</small>
+                <div class="home-req-meta">
+                  ${urgencyBadge}
+                  ${isCompat === true ? '<span class="badge badge-green">Compatible with you</span>' : ''}
+                </div>
+              </div>
+            </div>
+            <div class="home-req-actions">
+              <button class="btn btn-emerald btn-sm" type="button" data-home-donate="${r.id}">Select &amp; Donate</button>
+              <button class="btn btn-outline btn-sm" type="button" data-home-track="${r.id}">Details</button>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    listEl.querySelectorAll('[data-home-donate]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleDonateToRequest(Number(btn.getAttribute('data-home-donate')));
+      });
+    });
+    listEl.querySelectorAll('[data-home-track]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openRequestDetailsModal(Number(btn.getAttribute('data-home-track')));
+      });
+    });
+  }
+
+  async function openRequestDetailsModal(requestId) {
+    const modal = document.getElementById('request-details-modal');
+    const titleEl = document.getElementById('req-details-title');
+    const bodyEl = document.getElementById('request-details-body');
+    if (!modal || !bodyEl) return;
+
+    modal.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = `Request #${requestId}`;
+    bodyEl.innerHTML = '<p class="muted-note">Loading request details...</p>';
+
+    try {
+      const openItem = (state.openRequests || []).find((r) => Number(r.id) === Number(requestId));
+      const t = await window.RaktoApi.request(`/requests/${requestId}/tracking`);
+      const myBloodGroup = state.user?.donor?.bloodGroup || state.user?.donor?.blood_group || null;
+      const isCompat = myBloodGroup ? (COMPAT_MAP[t.bloodGroup] || []).includes(myBloodGroup) : null;
+      const urgencyClass = t.urgency === 'critical' ? 'badge-red' : t.urgency === 'urgent' ? 'badge-amber' : 'badge-green';
+      const neededLabel = openItem?.needed_by ? new Date(openItem.needed_by).toLocaleString() : 'ASAP';
+      const noteText = openItem?.note || t.note || '';
+
+      if (titleEl) {
+        titleEl.textContent = `${t.bloodGroup} Blood Needed • Request #${t.id}`;
+      }
+
+      bodyEl.innerHTML = `
+        <div class="req-details-summary">
+          <div class="req-details-top">
+            <div class="hsc-bg-pill">${esc(t.bloodGroup)}</div>
+            <div>
+              <strong>${esc(openItem?.hospital_name || t.locationLabel)}</strong>
+              <div class="muted-note">${esc(t.locationLabel)} &bull; Radius ${t.currentRadiusKm} km</div>
+            </div>
+            <div class="req-details-badges">
+              <span class="badge ${urgencyClass}">${esc(t.urgency.toUpperCase())}</span>
+              <span class="badge">${esc(t.status.toUpperCase())}</span>
+              ${isCompat === true ? '<span class="badge badge-green">Compatible with you</span>' : ''}
+            </div>
+          </div>
+
+          <div class="dash-cards mt-12">
+            <div class="stat-card"><small>Units Filled</small><strong>${t.unitsAccepted} / ${t.unitsNeeded}</strong></div>
+            <div class="stat-card"><small>Alerted</small><strong>${t.summary.alerted}</strong></div>
+            <div class="stat-card"><small>Accepted</small><strong>${t.summary.accepted}</strong></div>
+          </div>
+
+          <div class="req-details-meta mt-12">
+            <div><strong>Needed By:</strong> ${esc(neededLabel)}</div>
+            ${noteText ? `<div><strong>Patient / Case Note:</strong> ${esc(noteText)}</div>` : ''}
+          </div>
+        </div>
+
+        <div class="mt-16">
+          <h4 style="margin:0 0 8px;">Accepted Donors (${t.acceptedDonors.length})</h4>
+          <div class="stack-list">
+            ${
+              t.acceptedDonors.length === 0
+                ? '<p class="muted-note">No donors have accepted yet. Be the first to pledge!</p>'
+                : t.acceptedDonors
+                    .map(
+                      (d) => `
+                <div class="item-row">
+                  <div>
+                    <strong>${esc(d.donorRef)} (${esc(d.bloodGroup)})</strong>
+                    <div class="muted-note">Status: ${esc(d.donationStatus || 'pending')}</div>
+                  </div>
+                </div>`
+                    )
+                    .join('')
+            }
+          </div>
+        </div>
+
+        <div class="req-details-actions mt-16">
+          ${
+            t.status === 'open'
+              ? `<button id="modal-donate-now-btn" class="btn btn-emerald" type="button">Select &amp; Donate Now</button>`
+              : ''
+          }
+          <button id="modal-full-tracking-btn" class="btn btn-outline" type="button">Open Full Tracking</button>
+        </div>
+      `;
+
+      document.getElementById('modal-donate-now-btn')?.addEventListener('click', async () => {
+        modal.classList.add('hidden');
+        await handleDonateToRequest(t.id);
+      });
+      document.getElementById('modal-full-tracking-btn')?.addEventListener('click', () => {
+        modal.classList.add('hidden');
+        switchView('request', { requestId: t.id });
+      });
+    } catch (err) {
+      bodyEl.innerHTML = `<p class="muted-note" style="color:var(--crimson);">${esc(err.message || 'Could not load request details.')}</p>`;
+    }
+  }
+
+  async function handleDonateToRequest(requestId) {
+    if (!state.user) {
+      toast('Please sign in or register as a donor to select a blood request.', 'info');
+      document.getElementById('auth-modal')?.classList.remove('hidden');
+      return;
+    }
+    if (!state.user.roles?.donor) {
+      toast('Please register or enable your Donor profile in My Profile & Hub first.', 'info');
+      switchView('donor');
+      return;
+    }
+
+    const bannerEl = document.getElementById('home-donate-result-banner');
+    try {
+      const res = await window.RaktoApi.request(`/requests/${requestId}/donate`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      if (res.outcome === 'already_filled') {
+        toast(res.message || 'This request is already filled.', 'info');
+        await loadTicker();
+        return;
+      }
+
+      toast('Thank you! Your blood donation pledge is confirmed.', 'success');
+      if (bannerEl) {
+        bannerEl.className = 'card arrival-box mt-12';
+        bannerEl.innerHTML = `
+          <div class="section-head">
+            <div>
+              <span class="hsc-tag-green">DONATION PLEDGE CONFIRMED</span>
+              <h4>${esc(res.hospitalName || 'Selected Hospital')}</h4>
+            </div>
+            <button id="home-donate-banner-close" class="icon-pill" type="button" aria-label="Dismiss">&times;</button>
+          </div>
+          <p><strong>Requester Contact:</strong> ${esc(res.requesterContact?.contactName || 'Requester')} &bull; <a href="tel:${esc(res.requesterContact?.contactPhone || '')}">${esc(res.requesterContact?.contactPhone || '')}</a></p>
+          <ul class="checklist">
+            ${(res.arrivalChecklist || []).map((item) => `<li>${esc(item)}</li>`).join('')}
+          </ul>
+        `;
+        document.getElementById('home-donate-banner-close')?.addEventListener('click', () => {
+          bannerEl.classList.add('hidden');
+        });
+        bannerEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      await Promise.allSettled([loadTicker(), loadStatsView(), loadDonorHub()]);
+    } catch (err) {
+      toast(err.message || 'Could not pledge to this request.', 'error');
+    }
+  }
+
+  async function runDonorSearch() {
+    const listEl = document.getElementById('donor-results-list');
+    const signInGate = document.getElementById('search-signin-gate');
+
+    if (!state.user) {
+      if (signInGate) signInGate.classList.remove('hidden');
+      listEl.innerHTML = '';
+      document.getElementById('results-count-badge').textContent = 'Sign in required';
+      return;
+    }
+    if (signInGate) signInGate.classList.add('hidden');
+
+    const bg = document.getElementById('search-blood-group').value;
+    const hospitalId = document.getElementById('search-hospital').value;
+    const radiusKm = document.getElementById('search-radius').value;
+    const includeCompatible = document.getElementById('filter-compatible').checked;
+    const eligibleOnly = document.getElementById('filter-eligible').checked;
+    const verifiedOnly = document.getElementById('filter-verified').checked;
+
+    const params = new URLSearchParams({
+      radiusKm,
+      includeCompatible: String(includeCompatible),
+      eligibleOnly: String(eligibleOnly),
+      verifiedOnly: String(verifiedOnly),
+    });
+    if (bg) params.set('bloodGroup', bg);
+    if (hospitalId) {
+      params.set('hospitalId', hospitalId);
+    } else {
+      params.set('lat', String(state.searchCenter.lat));
+      params.set('lng', String(state.searchCenter.lng));
+    }
+
+    const data = await window.RaktoApi.request(`/donors/search?${params.toString()}`);
+    window.RaktoMap.renderSearchResults(data);
+
+    document.getElementById('results-count-badge').textContent = data.bfsExpanded
+      ? `${data.count} found (BFS ${data.initialRadiusKm}→${data.radiusKm} km)`
+      : `${data.count} found`;
+    if (!data.donors.length) {
+      listEl.innerHTML = '<div class="muted-note">No donors matched inside this radius. Try widening the radius slider or enabling compatible blood groups.</div>';
+      return;
+    }
+
+    listEl.innerHTML = data.donors
+      .map(
+        (d) => `
+      <div class="donor-card animate-float-in">
+        <div class="blood-badge">${esc(d.bloodGroup)}</div>
+        <div class="donor-meta">
+          <strong>${esc(d.donorRef)} &bull; ${d.distanceKm} km ${d.isVerifiedUser ? `<span class="tag tag-green">${ICONS.check} Verified</span>` : ''}</strong>
+          <small>${esc(d.areaName)} &bull; Rank ${d.rankScore} &bull; ${d.successfulDonations} donations ${d.warningsCount ? `&bull; ${ICONS.warn} ${d.warningsCount}/2 warnings` : ''}</small>
+          <div class="donor-tags">
+            <span class="tag ${d.eligible ? 'tag-green' : 'tag-amber'}">${d.eligible ? 'Eligible' : `Rest until ${esc(d.nextEligibleDate || 'later')}`}</span>
+            <span class="tag">${d.isExactMatch ? 'Exact Match' : 'Compatible'}</span>
+            ${d.girlsPrivacyShield ? `<span class="tag tag-green">${ICONS.shield} Girls Privacy Shield</span>` : ''}
+          </div>
+          ${d.directPhone ? `<div class="direct-contact-pill">${ICONS.phone} <a href="tel:${esc(d.directPhone)}">${esc(d.directPhone)}</a></div>` : ''}
+          ${d.directEmail ? `<div class="direct-contact-pill">${ICONS.mail} ${esc(d.directEmail)}</div>` : ''}
+        </div>
+        <div class="donor-actions-col">
+          <button class="btn btn-emerald btn-sm" type="button" data-notify-donor="${d.donorId}" data-notify-bg="${esc(d.bloodGroup)}">Notify (Email/SMS)</button>
+          <button class="btn btn-outline btn-sm" type="button" data-untrust-donor="${d.donorId}">Untrust</button>
+        </div>
+      </div>`
+      )
+      .join('');
+
+    listEl.querySelectorAll('[data-notify-donor]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const donorId = Number(b.getAttribute('data-notify-donor'));
+        const donorBg = b.getAttribute('data-notify-bg');
+        b.disabled = true;
+        try {
+          const res = await window.RaktoApi.request(`/donors/${donorId}/notify`, {
+            method: 'POST',
+            body: JSON.stringify({
+              hospitalId: hospitalId ? Number(hospitalId) : null,
+              bloodGroup: bg || donorBg,
+            }),
+          });
+          b.textContent = '✓ Notified';
+          alert(res.message);
+        } catch (err) {
+          alert(err.message);
+          b.disabled = false;
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-untrust-donor]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const donorId = Number(b.getAttribute('data-untrust-donor'));
+        if (!window.confirm('Report this donor as Untrust (promised to donate but did not show up)? After 2 warnings, their account will be banned.')) return;
+        try {
+          const res = await window.RaktoApi.request(`/donors/${donorId}/untrust`, {
+            method: 'POST',
+            body: JSON.stringify({ reason: 'Did not show up after promising to donate' }),
+          });
+          alert(res.message);
+          await runDonorSearch();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+  }
+
+  async function loadLeaderboard() {
+    const podiumEl = document.getElementById('leaderboard-podium');
+    const listEl = document.getElementById('leaderboard-list');
+    const { leaderboard } = await window.RaktoApi.request('/leaderboard');
+    if (!leaderboard.length) {
+      podiumEl.innerHTML = '<p class="muted-note">No donors ranked yet.</p>';
+      listEl.innerHTML = '';
+      return;
+    }
+
+    const medalColors = ['#D97706', '#64748B', '#B45309'];
+    podiumEl.innerHTML = leaderboard
+      .slice(0, 3)
+      .map(
+        (d, idx) => `
+      <div class="podium-card podium-${idx + 1} animate-float-in">
+        <div class="podium-medal" style="color:${medalColors[idx]}">${ICONS.award}</div>
+        <h3>${esc(d.donorRef)}</h3>
+        <div class="blood-badge" style="margin:8px auto;">${esc(d.bloodGroup)}</div>
+        <p class="muted-note">${esc(d.areaName)} &bull; ${d.isVerifiedUser ? 'Verified' : 'Unverified'}</p>
+        <strong>${d.successfulDonations} Confirmed Donations</strong>
+        <div class="muted-note">Rank Score: ${d.rankScore}</div>
+      </div>`
+      )
+      .join('');
+
+    listEl.innerHTML = leaderboard
+      .map(
+        (d) => `
+      <div class="item-row">
+        <div>
+          <strong>#${d.rank} &bull; ${esc(d.donorRef)} (${esc(d.bloodGroup)})</strong>
+          <div class="muted-note">${esc(d.areaName)} &bull; ${d.successfulDonations} donations &bull; Score ${d.rankScore} ${d.warningsCount ? `&bull; ${ICONS.warn} ${d.warningsCount}/2 warnings` : ''}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          ${d.girlsPrivacyShield ? `<span class="tag tag-green">${ICONS.shield} Girls Privacy</span>` : ''}
+          ${d.isVerifiedUser ? `<span class="tag tag-green">${ICONS.check} Verified</span>` : ''}
+          ${state.user ? `<button class="btn btn-outline btn-sm" data-lb-untrust="${d.donorId}">Untrust</button>` : ''}
+        </div>
+      </div>`
+      )
+      .join('');
+
+    listEl.querySelectorAll('[data-lb-untrust]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const donorId = Number(b.getAttribute('data-lb-untrust'));
+        if (!window.confirm('Report Untrust for no-show? 2 warnings will permanently ban this donor.')) return;
+        try {
+          const res = await window.RaktoApi.request(`/donors/${donorId}/untrust`, {
+            method: 'POST',
+            body: JSON.stringify({ reason: 'Did not show up after promising to donate' }),
+          });
+          alert(res.message);
+          loadLeaderboard();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+  }
+
+  function renderCompatibilityGuide(selectedBg) {
+    const pillsEl = document.getElementById('compat-selector');
+    const outEl = document.getElementById('compat-matrix-output');
+    pillsEl.innerHTML = '';
+    BLOOD_GROUPS.forEach((bg) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `compat-pill ${bg === selectedBg ? 'active' : ''}`;
+      btn.textContent = bg;
+      btn.addEventListener('click', () => renderCompatibilityGuide(bg));
+      pillsEl.appendChild(btn);
+    });
+
+    const compatSet = new Set(COMPAT_MAP[selectedBg] || []);
+    outEl.innerHTML = BLOOD_GROUPS.map((bg) => {
+      const isExact = bg === selectedBg;
+      const canGive = compatSet.has(bg);
+      return `
+        <div class="compat-cell ${isExact ? 'exact-match' : canGive ? 'can-give' : ''}">
+          <strong>${bg}</strong>
+          <small>${isExact ? 'Exact' : canGive ? 'Safe' : 'Incompatible'}</small>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function loadBookingCalendar() {
+    const grid = document.getElementById('booking-calendar-grid');
+    if (!grid) return;
+    try {
+      const data = await window.RaktoApi.request(`/requests/calendar?month=${encodeURIComponent(state.calendarMonth)}`);
+      const localByDate = {};
+      (data.bookings || []).forEach((b) => {
+        const dt = new Date(b.neededBy);
+        const key = Number.isNaN(dt.getTime()) ? String(b.date || '') : toLocalDateStr(dt);
+        if (!key) return;
+        if (!localByDate[key]) localByDate[key] = [];
+        localByDate[key].push(b);
+      });
+      state.calendarBookingsByDate = localByDate;
+      renderBookingCalendar();
+    } catch {
+      grid.innerHTML = '<p class="muted-note">Could not load booking calendar.</p>';
+    }
+  }
+
+  function renderBookingCalendar() {
+    const grid = document.getElementById('booking-calendar-grid');
+    const label = document.getElementById('cal-month-label');
+    if (!grid || !label) return;
+
+    const [year, month] = state.calendarMonth.split('-').map(Number);
+    const firstDay = new Date(year, month - 1, 1);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const startWeekday = firstDay.getDay();
+    const todayStr = toLocalDateStr();
+
+    label.textContent = firstDay.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    grid.innerHTML = '';
+
+    for (let i = 0; i < startWeekday; i += 1) {
+      const empty = document.createElement('div');
+      empty.className = 'calendar-cell is-empty';
+      grid.appendChild(empty);
+    }
+
+    const byDate = state.calendarBookingsByDate || {};
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const items = byDate[dateStr] || [];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'calendar-cell';
+      if (dateStr === todayStr) btn.classList.add('is-today');
+      if (dateStr === state.calendarSelectedDate) btn.classList.add('is-selected');
+      if (items.length) btn.classList.add('has-bookings');
+      btn.innerHTML = `
+        <span class="calendar-day-num">${d}</span>
+        ${items.length ? `<span class="calendar-badge">${items.length}</span>` : ''}
+      `;
+      btn.addEventListener('click', () => {
+        state.calendarSelectedDate = dateStr;
+        renderBookingCalendar();
+        renderCalendarDayDetail(dateStr);
+      });
+      grid.appendChild(btn);
+    }
+
+    renderCalendarDayDetail(state.calendarSelectedDate);
+  }
+
+  function renderCalendarDayDetail(dateStr) {
+    const box = document.getElementById('booking-calendar-day-detail');
+    if (!box) return;
+    const items = (state.calendarBookingsByDate || {})[dateStr] || [];
+    const todayStr = toLocalDateStr();
+    const isPast = dateStr < todayStr;
+
+    box.innerHTML = `
+      <div class="panel-head" style="margin-bottom:0">
+        <strong>${esc(dateStr)}</strong>
+        ${!isPast ? `<button id="cal-book-date-btn" class="btn btn-primary btn-sm" type="button">Book Blood for ${esc(dateStr)}</button>` : '<span class="muted-note">Past date</span>'}
+      </div>
+      ${
+        items.length
+          ? items
+              .map(
+                (b) => `
+            <div class="calendar-booking-item">
+              <div>
+                <strong>${esc(b.bloodGroup)} • ${b.unitsNeeded} unit(s)</strong>
+                <div class="muted-note">${esc(b.locationLabel)} • ${new Date(b.neededBy).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${esc(b.urgency)}</div>
+              </div>
+              <button class="btn btn-outline btn-sm" type="button" data-cal-track="${b.id}">Track</button>
+            </div>`
+              )
+              .join('')
+          : '<p class="muted-note">No blood bookings scheduled for this date yet.</p>'
+      }
+    `;
+
+    document.getElementById('cal-book-date-btn')?.addEventListener('click', () => {
+      const dateInput = document.getElementById('req-needed-date');
+      const urgSelect = document.getElementById('req-urgency');
+      if (dateInput) dateInput.value = dateStr;
+      if (urgSelect) urgSelect.value = 'planned';
+      syncReqDateTime({ autoAdjustTime: true });
+      document.getElementById('blood-request-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    box.querySelectorAll('[data-cal-track]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        loadTrackingDetail(Number(btn.getAttribute('data-cal-track')));
+      });
+    });
+  }
+
+  async function loadTrackingList(preferredId = null) {
+    const select = document.getElementById('tracking-request-select');
+    const open = await window.RaktoApi.request('/requests/open');
+    let mine = { requests: [] };
+    if (state.user) {
+      mine = await window.RaktoApi.request('/requests/mine').catch(() => ({ requests: [] }));
+    }
+    const merged = new Map();
+    [...mine.requests, ...open.requests].forEach((r) => merged.set(r.id, r));
+    const current = preferredId ? String(preferredId) : select.value;
+    select.innerHTML = '';
+    Array.from(merged.values()).forEach((r) => {
+      select.add(new Option(`#${r.id} • ${r.blood_group} (${r.units_accepted}/${r.units_needed}) • ${r.hospital_name || r.location_label}`, r.id));
+    });
+    if (select.options.length > 0) {
+      const targetId = current && merged.has(Number(current)) ? current : select.options[0].value;
+      select.value = targetId;
+      await loadTrackingDetail(Number(targetId));
+    }
+  }
+
+  async function loadTrackingDetail(requestId) {
+    const box = document.getElementById('tracking-detail-card');
+    const select = document.getElementById('tracking-request-select');
+    if (select) select.value = String(requestId);
+    const t = await window.RaktoApi.request(`/requests/${requestId}/tracking`);
+
+    box.innerHTML = `
+      <div class="item-row">
+        <div>
+          <strong>Request #${t.id} • ${esc(t.bloodGroup)} (${t.unitsAccepted}/${t.unitsNeeded} units)</strong>
+          <div class="muted-note">${esc(t.locationLabel)} • Radius ${t.currentRadiusKm} km • Status: <strong>${esc(t.status.toUpperCase())}</strong></div>
+        </div>
+        <span class="badge ${t.urgency === 'critical' ? 'badge-red' : ''}">${esc(t.urgency.toUpperCase())}</span>
+      </div>
+      <div class="dash-cards mt-16">
+        <div class="stat-card"><small>Alerted</small><strong>${t.summary.alerted}</strong></div>
+        <div class="stat-card"><small>Waiting</small><strong>${t.summary.waiting}</strong></div>
+        <div class="stat-card"><small>Accepted</small><strong>${t.summary.accepted}</strong></div>
+      </div>
+      <h4>Accepted Donors (Contact Revealed Only After Acceptance)</h4>
+      <div class="stack-list">
+        ${
+          t.acceptedDonors.length === 0
+            ? '<p class="muted-note">Waiting for matching donors to accept...</p>'
+            : t.acceptedDonors
+                .map(
+                  (d) => `
+          <div class="item-row">
+            <div>
+              <strong>${esc(d.donorRef)} (${esc(d.bloodGroup)})</strong>
+              ${
+                d.contactRevealed
+                  ? `<div style="color:var(--green);font-weight:700;">${esc(d.donorName)} — <a href="tel:${esc(d.donorPhone)}">${esc(d.donorPhone)}</a></div>`
+                  : `<div class="muted-note">Contact revealed only to the verified requester.</div>`
+              }
+              <small class="muted-note">Donation status: ${esc(d.donationStatus || 'pending')}</small>
+            </div>
+            ${
+              t.isOwner && d.alertId
+                ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+                     <button class="btn btn-outline btn-sm" data-open-chat="${d.alertId}">Encrypted Chat</button>
+                     ${
+                       d.donationId && d.donationStatus === 'pending' && !d.requesterConfirmedAt
+                         ? `<button class="btn btn-accept btn-sm" data-confirm-don="${d.donationId}">Confirm Donated</button>
+                            <button class="btn btn-outline btn-sm" data-noshow-don="${d.donationId}">Untrust / No-Show</button>`
+                         : ''
+                     }
+                   </div>`
+                : ''
+            }
+          </div>`
+                )
+                .join('')
+        }
+      </div>
+      ${
+        t.isOwner && t.status === 'open'
+          ? `<div class="danger-zone mt-16">
+               <button class="btn btn-outline btn-sm" data-req-action="extend" data-req-id="${t.id}">+4h Extend</button>
+               <button class="btn btn-accept btn-sm" data-req-action="fulfill" data-req-id="${t.id}">Mark Fulfilled</button>
+               <button class="btn btn-danger btn-sm" data-req-action="cancel" data-req-id="${t.id}">Cancel Request</button>
+             </div>`
+          : ''
+      }
+    `;
+
+    box.querySelectorAll('[data-open-chat]').forEach((b) => {
+      b.addEventListener('click', () => openChatModal(Number(b.getAttribute('data-open-chat'))));
+    });
+
+    box.querySelectorAll('[data-confirm-don]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        await window.RaktoApi.request(`/donations/${b.getAttribute('data-confirm-don')}/confirm`, {
+          method: 'POST',
+          body: JSON.stringify({ side: 'requester' }),
+        });
+        await loadTrackingDetail(t.id);
+      });
+    });
+    box.querySelectorAll('[data-noshow-don]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        if (!window.confirm('Mark donor as No-Show? This issues an Untrust warning (2 warnings = automatic ban).')) return;
+        await window.RaktoApi.request(`/donations/${b.getAttribute('data-noshow-don')}/confirm`, {
+          method: 'POST',
+          body: JSON.stringify({ side: 'requester', noShow: true }),
+        });
+        await loadTrackingDetail(t.id);
+      });
+    });
+    box.querySelectorAll('[data-req-action]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        await window.RaktoApi.request(`/requests/${b.getAttribute('data-req-id')}/${b.getAttribute('data-req-action')}`, {
+          method: 'POST',
+          body: JSON.stringify({ extraHours: 4 }),
+        });
+        await Promise.all([loadTrackingList(), loadTicker()]);
+      });
+    });
+  }
+
+  async function loadDonorHub() {
+    const prompt = document.getElementById('donor-auth-prompt');
+    const content = document.getElementById('donor-dashboard-content');
+    if (!state.user || !state.user.donor) {
+      prompt.classList.remove('hidden');
+      content.classList.add('hidden');
+      return;
+    }
+    prompt.classList.add('hidden');
+    content.classList.remove('hidden');
+
+    const d = state.user.donor;
+    document.getElementById('donor-summary-cards').innerHTML = `
+      <div class="stat-card"><small>Verification</small><strong style="color:${state.user.isVerifiedUser ? 'var(--green)' : 'var(--amber)'}">${state.user.isVerifiedUser ? '✓ Verified' : 'Pending OTP'}</strong></div>
+      <div class="stat-card"><small>Eligibility</small><strong style="color:${d.eligibility.eligible ? 'var(--green)' : 'var(--amber)'}">${d.eligibility.eligible ? 'Eligible' : 'Resting'}</strong></div>
+      <div class="stat-card"><small>Blood &amp; Donations</small><strong>${esc(d.bloodGroup)} (${d.successfulDonations})</strong></div>
+      <div class="stat-card"><small>Trust Warnings</small><strong style="color:${state.user.warningsCount > 0 ? 'var(--crimson)' : 'var(--green)'}">${state.user.warningsCount || 0} / 2</strong></div>
+    `;
+
+    document.getElementById('dp-name').value = state.user.name || '';
+    document.getElementById('dp-bg').value = d.bloodGroup;
+    if (d.areaParentId) {
+      document.getElementById('dp-zila').value = String(d.areaParentId);
+      document.getElementById('dp-zila').dispatchEvent(new Event('change'));
+    }
+    document.getElementById('dp-upazila').value = String(d.areaId);
+    document.getElementById('dp-availability').value = d.availabilityStatus;
+    document.getElementById('dp-last-donation').value = d.lastDonationDate || '';
+    document.getElementById('dp-quiet-start').value = d.quietHoursStart || '';
+    document.getElementById('dp-quiet-end').value = d.quietHoursEnd || '';
+    document.getElementById('dp-show-phone').checked = Boolean(state.user.showPhone);
+    document.getElementById('dp-show-email').checked = Boolean(state.user.showEmail);
+    document.getElementById('dp-hidden-search').checked = Boolean(d.hiddenFromSearch);
+    document.getElementById('dp-girls-shield-note').classList.toggle('hidden', d.gender !== 'female');
+
+    const [{ alerts }, { donations, penalties }, { notifications }] = await Promise.all([
+      window.RaktoApi.request('/donor/alerts'),
+      window.RaktoApi.request('/donor/history'),
+      window.RaktoApi.request('/donor/notifications'),
+    ]);
+
+    const alertsEl = document.getElementById('donor-alerts-list');
+    alertsEl.innerHTML = !alerts.length
+      ? '<p class="muted-note">No nearby blood alerts in your inbox right now.</p>'
+      : alerts
+          .map(
+            (a) => `
+        <div class="item-row">
+          <div>
+            <strong>${esc(a.urgency.toUpperCase())} • ${esc(a.bloodGroup)} at ${esc(a.hospitalName)}</strong>
+            <div class="muted-note">Status: ${esc(a.status)} • Radius ${a.radiusKm} km</div>
+            ${
+              a.requesterContact
+                ? `<div style="color:var(--green);font-weight:700;">Contact: ${esc(a.requesterContact.contactName)} (${esc(a.requesterContact.contactPhone)})</div>`
+                : ''
+            }
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${
+              ['sent', 'viewed'].includes(a.status)
+                ? `<button class="btn btn-accept btn-sm" data-alert-resp="accept" data-alert-id="${a.alertId}">Accept</button>
+                   <button class="btn btn-outline btn-sm" data-alert-resp="decline" data-alert-id="${a.alertId}">Decline</button>`
+                : ''
+            }
+            ${
+              a.status === 'accepted'
+                ? `<button class="btn btn-outline btn-sm" data-open-chat="${a.alertId}">Encrypted Chat</button>`
+                : ''
+            }
+            ${
+              a.donationId && a.donationStatus === 'pending' && !a.donorConfirmedAt
+                ? `<button class="btn btn-primary btn-sm" data-donor-confirm="${a.donationId}">Confirm I Donated</button>`
+                : ''
+            }
+          </div>
+        </div>`
+          )
+          .join('');
+
+    alertsEl.querySelectorAll('[data-open-chat]').forEach((b) => {
+      b.addEventListener('click', () => openChatModal(Number(b.getAttribute('data-open-chat'))));
+    });
+
+    alertsEl.querySelectorAll('[data-alert-resp]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        await window.RaktoApi.request(`/donor/alerts/${b.getAttribute('data-alert-id')}/respond`, {
+          method: 'POST',
+          body: JSON.stringify({ decision: b.getAttribute('data-alert-resp') }),
+        });
+        await loadDonorHub();
+      });
+    });
+
+    alertsEl.querySelectorAll('[data-donor-confirm]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        await window.RaktoApi.request(`/donations/${b.getAttribute('data-donor-confirm')}/confirm`, {
+          method: 'POST',
+          body: JSON.stringify({ side: 'donor' }),
+        });
+        await refreshCurrentUser();
+        await loadDonorHub();
+      });
+    });
+
+    const notifEl = document.getElementById('donor-notifications-list');
+    if (notifEl) {
+      notifEl.innerHTML = !(notifications && notifications.length)
+        ? '<p class="muted-note">No health advice or alert notifications yet.</p>'
+        : notifications
+            .map(
+              (n) => `
+          <div class="notif-card ${n.channel === 'email' && /Health|Recovery/i.test(n.title) ? 'advice' : ''}">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+              <strong>${esc(n.title)}</strong>
+              <span class="badge">${esc(n.channel.toUpperCase())}</span>
+            </div>
+            <pre>${esc(n.body)}</pre>
+          </div>`
+            )
+            .join('');
+    }
+
+    const histEl = document.getElementById('donor-history-list');
+    const items = [
+      ...donations.map((dn) => `<div class="item-row"><span><strong>${esc(dn.blood_group)}</strong> at ${esc(dn.hospital_name || dn.location_label)}</span><span class="badge">${esc(dn.status)}</span></div>`),
+      ...penalties.map((p) => `<div class="item-row"><span><strong>Warning/Penalty:</strong> ${esc(p.type)} (${esc(p.reason)})</span><span class="badge badge-red">${esc(p.appeal_status)}</span></div>`),
+    ];
+    histEl.innerHTML = items.length ? items.join('') : '<p class="muted-note">No donations or warnings recorded yet.</p>';
+  }
+
+  async function loadStatsView() {
+    const s = await window.RaktoApi.request('/stats');
+    document.getElementById('stats-grid').innerHTML = `
+      <div class="stat-card"><small>Open Requests</small><strong>${s.openRequests}</strong></div>
+      <div class="stat-card"><small>Filled / Completed</small><strong>${s.filledRequests}</strong></div>
+      <div class="stat-card"><small>Active Donors</small><strong>${s.activeDonors}</strong></div>
+      <div class="stat-card"><small>Verified Hospitals</small><strong>${s.verifiedHospitals}</strong></div>
+      <div class="stat-card"><small>Avg Time to Accept</small><strong>${s.avgTimeToAcceptMinutes} min</strong></div>
+    `;
+    const maxCnt = Math.max(1, ...s.activeDonorsByArea.map((a) => a.donor_count));
+    document.getElementById('stats-area-bars').innerHTML = s.activeDonorsByArea
+      .map(
+        (a) => `
+      <div class="bar-row">
+        <span>${esc(a.name)}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round((a.donor_count / maxCnt) * 100)}%"></div></div>
+        <strong>${a.donor_count}</strong>
+      </div>`
+      )
+      .join('');
+  }
+
+  async function loadAdminView() {
+    const el = document.getElementById('admin-overview-body');
+    if (!state.user?.roles?.admin) {
+      el.innerHTML = '<p class="muted-note">Admin role required.</p>';
+      return;
+    }
+    const data = await window.RaktoApi.request('/admin/overview');
+    el.innerHTML = `
+      <div class="dash-cards">
+        <div class="stat-card"><small>Flagged Requests</small><strong>${data.flaggedRequests.length}</strong></div>
+        <div class="stat-card"><small>Open Reports</small><strong>${data.openReports.length}</strong></div>
+        <div class="stat-card"><small>Pending Appeals</small><strong>${data.pendingAppeals.length}</strong></div>
+        <div class="stat-card"><small>Recent Audit Events</small><strong>${data.auditLogs.length}</strong></div>
+      </div>
+      <h3>Recent Audit Log (IP Masked, Append-Only)</h3>
+      <div class="stack-list">
+        ${data.auditLogs
+          .slice(0, 12)
+          .map((l) => `<div class="item-row"><span><code>${esc(l.action)}</code> on ${esc(l.entity_type)} #${l.entity_id ?? '-'}</span><small class="muted-note">${esc(l.ip_masked || '')} • ${esc(l.created_at)}</small></div>`)
+          .join('')}
+      </div>
+    `;
+  }
+
+  async function checkHashRoute() {
+    const hash = window.location.hash || '';
+    if (hash.startsWith('#alert/')) {
+      const token = hash.slice(7);
+      const card = document.getElementById('one-tap-alert-card');
+      switchView('one-tap-alert');
+      try {
+        const a = await window.RaktoApi.request(`/alerts/token/${encodeURIComponent(token)}`);
+        card.innerHTML = `
+          <span class="badge badge-red">${esc(a.urgency.toUpperCase())}</span>
+          <h2>${esc(a.bloodGroup)} Blood Needed</h2>
+          <p><strong>${esc(a.hospitalName)}</strong> • ~${a.distanceKm} km from you</p>
+          <p class="muted-note">Units remaining: ${a.unitsRemaining} • Status: ${esc(a.status)}</p>
+          ${
+            a.requesterContact
+              ? `<div class="privacy-banner"><strong>Contact Revealed:</strong> ${esc(a.requesterContact.contactName)} (${esc(a.requesterContact.contactPhone)})</div>`
+              : `<div style="display:grid;gap:10px;margin-top:16px;">
+                   <button id="onetap-accept" class="btn btn-accept btn-lg" type="button">ACCEPT &amp; SHARE CONTACT</button>
+                   <button id="onetap-decline" class="btn btn-outline" type="button">Decline (No Penalty)</button>
+                 </div>
+                 <p class="muted-note mt-16">Your name and phone remain hidden unless you tap Accept.</p>`
+          }
+        `;
+        document.getElementById('onetap-accept')?.addEventListener('click', async () => {
+          await window.RaktoApi.request(`/alerts/token/${encodeURIComponent(token)}/respond`, {
+            method: 'POST',
+            body: JSON.stringify({ decision: 'accept' }),
+          });
+          checkHashRoute();
+        });
+        document.getElementById('onetap-decline')?.addEventListener('click', async () => {
+          await window.RaktoApi.request(`/alerts/token/${encodeURIComponent(token)}/respond`, {
+            method: 'POST',
+            body: JSON.stringify({ decision: 'decline' }),
+          });
+          checkHashRoute();
+        });
+      } catch (err) {
+        card.innerHTML = `<p class="muted-note">${esc(err.message)}</p>`;
+      }
+    }
+  }
+
+  function wireEvents() {
+    document.getElementById('gate-verify-btn').addEventListener('click', handleGateVerify);
+    document.getElementById('gate-guest-btn')?.addEventListener('click', handleGuestEnter);
+    document.getElementById('gate-fallback-btn')?.addEventListener('click', async () => {
+      const checkbox = document.getElementById('gate-terms-checkbox');
+      const statusEl = document.getElementById('gate-status');
+      if (!checkbox.checked) {
+        statusEl.textContent = 'Please check the Terms & Conditions box first.';
+        statusEl.style.color = 'var(--crimson)';
+        return;
+      }
+      const [lat, lng] = document.getElementById('gate-fallback-zila').value.split(',').map(Number);
+      try {
+        const data = await window.RaktoApi.request('/access/verify-location', {
+          method: 'POST',
+          body: JSON.stringify({ lat, lng, acceptedTerms: true, termsVersion: state.termsVersion }),
+        });
+        window.RaktoApi.setAccessToken(data.accessToken);
+        state.verifiedCenter = { lat: data.fuzzedCenter.lat, lng: data.fuzzedCenter.lng, areaLabel: data.verifiedArea?.name || 'Verified' };
+        state.searchCenter = { lat: data.fuzzedCenter.lat, lng: data.fuzzedCenter.lng };
+        document.getElementById('access-gate-overlay').classList.add('hidden');
+        showVerifiedPill(state.verifiedCenter.areaLabel);
+        await bootstrapApp();
+      } catch (err) {
+        statusEl.textContent = err.message;
+        statusEl.style.color = 'var(--crimson)';
+      }
+    });
+    document.addEventListener('raktolink:gate-required', () => {
+      document.getElementById('access-gate-overlay').classList.remove('hidden');
+    });
+
+    const toggleLang = () => applyLanguage(state.lang === 'en' ? 'bn' : 'en');
+    document.getElementById('lang-toggle-btn').addEventListener('click', toggleLang);
+    document.getElementById('gate-lang-btn').addEventListener('click', toggleLang);
+
+    const themeBtn = document.getElementById('theme-toggle-btn');
+    themeBtn.addEventListener('click', () => {
+      const isDark = document.body.classList.toggle('dark-duty');
+      themeBtn.setAttribute('aria-checked', String(isDark));
+    });
+
+    document.getElementById('topbar-profile-btn')?.addEventListener('click', () => {
+      switchView('donor');
+    });
+
+    document.getElementById('req-details-close-btn')?.addEventListener('click', () => {
+      document.getElementById('request-details-modal')?.classList.add('hidden');
+    });
+    document.getElementById('request-details-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'request-details-modal') {
+        e.currentTarget.classList.add('hidden');
+      }
+    });
+
+    document.querySelectorAll('[data-nav]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        const v = el.getAttribute('data-nav');
+        if (v === 'home') switchView('search');
+        else switchView(v);
+      });
+    });
+
+    // Hero CTAs
+    document.getElementById('hero-need-blood-btn')?.addEventListener('click', () => switchView('request'));
+    document.getElementById('hero-see-all-btn')?.addEventListener('click', () => switchView('request'));
+    document.getElementById('hero-want-donate-btn')?.addEventListener('click', () => {
+      if (state.user) {
+        switchView('donor');
+      } else {
+        document.getElementById('auth-modal').classList.remove('hidden');
+        document.querySelector('.auth-tab[data-auth-tab="register"]')?.click();
+      }
+    });
+    document.getElementById('home-req-bg-filter')?.addEventListener('change', renderHomeDonateRequests);
+    document.getElementById('home-req-compat-only')?.addEventListener('change', (e) => {
+      const myBg = state.user?.donor?.bloodGroup || state.user?.donor?.blood_group;
+      if (e.target.checked && !myBg) {
+        e.target.checked = false;
+        toast('Sign in as a donor to filter by your blood group compatibility.', 'info');
+        return;
+      }
+      renderHomeDonateRequests();
+    });
+
+    // Terms modal
+    document.getElementById('open-terms-modal-btn')?.addEventListener('click', () => {
+      renderTermsContent();
+      document.getElementById('terms-modal').classList.remove('hidden');
+    });
+    document.getElementById('terms-close-btn')?.addEventListener('click', () => {
+      document.getElementById('terms-modal').classList.add('hidden');
+    });
+
+    // Search controls
+    const radiusSlider = document.getElementById('search-radius');
+    radiusSlider.addEventListener('input', () => {
+      document.getElementById('radius-value-label').textContent = `${radiusSlider.value} km`;
+    });
+    document.getElementById('run-search-btn').addEventListener('click', runDonorSearch);
+
+    document.getElementById('search-hospital').addEventListener('change', (e) => {
+      const h = state.hospitals.find((x) => String(x.id) === e.target.value);
+      if (h) {
+        document.getElementById('search-hospital-text').value = h.name;
+        state.searchCenter = { lat: h.lat, lng: h.lng };
+        window.RaktoMap.focusArea(h.lat, h.lng, h.name);
+      }
+      runDonorSearch();
+    });
+
+    document.getElementById('search-hospital-text').addEventListener('change', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) return;
+      const match = state.hospitals.find((h) => h.name.toLowerCase().includes(q) || (h.name_bn && h.name_bn.includes(q)));
+      if (match) {
+        document.getElementById('search-hospital').value = String(match.id);
+        state.searchCenter = { lat: match.lat, lng: match.lng };
+        window.RaktoMap.focusArea(match.lat, match.lng, match.name);
+        runDonorSearch();
+      }
+    });
+
+    document.getElementById('search-upazila').addEventListener('change', (e) => {
+      const areaId = Number(e.target.value);
+      const area = state.areas.find((a) => a.id === areaId);
+      if (area) {
+        document.getElementById('search-hospital').value = '';
+        document.getElementById('search-hospital-text').value = '';
+        state.searchCenter = { lat: area.latitude, lng: area.longitude };
+        window.RaktoMap.focusArea(area.latitude, area.longitude, area.name);
+        runDonorSearch();
+      }
+    });
+
+    document.getElementById('use-gps-center-btn').addEventListener('click', () => {
+      document.getElementById('search-hospital').value = '';
+      document.getElementById('search-hospital-text').value = '';
+      if (state.verifiedCenter) {
+        state.searchCenter = { lat: state.verifiedCenter.lat, lng: state.verifiedCenter.lng };
+        window.RaktoMap.focusArea(state.verifiedCenter.lat, state.verifiedCenter.lng, 'My Verified GPS');
+      }
+      runDonorSearch();
+    });
+
+    document.getElementById('jump-to-request-btn').addEventListener('click', () => {
+      const h = document.getElementById('search-hospital').value;
+      if (h) {
+        document.getElementById('req-hospital').value = h;
+        syncReqHospitalDisplay();
+      }
+      const bg = document.getElementById('search-blood-group').value;
+      if (bg) {
+        const reqBg = document.getElementById('req-blood-group');
+        reqBg.value = bg;
+        reqBg.dispatchEvent(new Event('change'));
+      }
+      switchView('request');
+    });
+
+    document.getElementById('search-signin-btn')?.addEventListener('click', () => {
+      document.getElementById('auth-modal').classList.remove('hidden');
+    });
+
+    // Free-text request parser
+    document.getElementById('parse-text-btn').addEventListener('click', async () => {
+      const text = document.getElementById('free-text-input').value;
+      const out = await window.RaktoApi.request('/requests/parse-text', {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      });
+      const p = out.parsed || {};
+      if (p.bloodGroup) {
+        const reqBg = document.getElementById('req-blood-group');
+        reqBg.value = p.bloodGroup;
+        reqBg.dispatchEvent(new Event('change'));
+      }
+      if (p.unitsNeeded) document.getElementById('req-units').value = p.unitsNeeded;
+      if (p.urgency) document.getElementById('req-urgency').value = p.urgency;
+      if (p.hospitalId) {
+        document.getElementById('req-hospital').value = String(p.hospitalId);
+        syncReqHospitalDisplay();
+      }
+      if (p.contactPhone) document.getElementById('req-contact-phone').value = p.contactPhone;
+      if (p.note) document.getElementById('req-note').value = p.note;
+      document.getElementById('parse-status').textContent = `Parsed (${out.source}). Please confirm fields below.`;
+    });
+
+    // Guest OTP (Email only)
+    document.getElementById('guest-send-otp-btn').addEventListener('click', async () => {
+      const target = document.getElementById('guest-otp-target').value.trim();
+      const prev = document.getElementById('guest-otp-preview');
+      try {
+        const res = await window.RaktoApi.request('/auth/otp/send', {
+          method: 'POST',
+          body: JSON.stringify({ target, purpose: 'guest_request' }),
+        });
+        if (res.devOtpPreview) {
+          prev.textContent = `Dev OTP preview: ${res.devOtpPreview}`;
+          prev.classList.remove('hidden');
+        } else if (res.emailDelivery?.sent) {
+          prev.textContent = `✓ Verification code sent to ${res.targetMasked || target}. Check your inbox.`;
+          prev.classList.remove('hidden');
+        } else {
+          prev.textContent = `OTP generated for ${res.targetMasked || target}.`;
+          prev.classList.remove('hidden');
+        }
+      } catch (err) {
+        toast(err.message || 'Could not send email OTP.', 'error');
+      }
+    });
+    document.getElementById('guest-verify-otp-btn').addEventListener('click', async () => {
+      const target = document.getElementById('guest-otp-target').value;
+      const code = document.getElementById('guest-otp-code').value;
+      const res = await window.RaktoApi.request('/auth/otp/verify', {
+        method: 'POST',
+        body: JSON.stringify({ target, code, purpose: 'guest_request' }),
+      });
+      window.RaktoApi.setGuestOtpToken(res.guestOtpToken);
+      document.getElementById('guest-otp-preview').textContent = '✓ Guest contact verified for request submission.';
+      document.getElementById('guest-otp-preview').classList.remove('hidden');
+    });
+
+    // Publish Blood Request
+    const reqDateEl = document.getElementById('req-needed-date');
+    if (reqDateEl) reqDateEl.min = new Date().toISOString().slice(0, 10);
+
+    document.getElementById('cal-prev-btn')?.addEventListener('click', () => {
+      const [y, m] = state.calendarMonth.split('-').map(Number);
+      const prev = new Date(y, m - 2, 1);
+      state.calendarMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+      loadBookingCalendar();
+    });
+    document.getElementById('cal-next-btn')?.addEventListener('click', () => {
+      const [y, m] = state.calendarMonth.split('-').map(Number);
+      const next = new Date(y, m, 1);
+      state.calendarMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;
+      loadBookingCalendar();
+    });
+    document.getElementById('cal-today-btn')?.addEventListener('click', () => {
+      const now = new Date();
+      state.calendarMonth = now.toISOString().slice(0, 7);
+      state.calendarSelectedDate = now.toISOString().slice(0, 10);
+      loadBookingCalendar();
+    });
+
+    document.getElementById('blood-request-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById('req-form-msg');
+      msgEl.textContent = '';
+      try {
+        const reqHospEl = document.getElementById('req-hospital');
+        const reqHospTextEl = document.getElementById('req-hospital-text');
+        if (!reqHospEl.value && reqHospTextEl?.value.trim()) {
+          const q = reqHospTextEl.value.trim().toLowerCase();
+          const match = state.hospitals.find(
+            (h) => h.name.toLowerCase() === q || h.name.toLowerCase().includes(q) || (h.name_bn && h.name_bn.includes(q))
+          );
+          if (match) {
+            reqHospEl.value = String(match.id);
+            syncReqHospitalDisplay();
+          }
+        }
+        const hospitalId = Number(reqHospEl.value);
+        if (!hospitalId) {
+          msgEl.textContent = 'Please search and select a hospital from the list.';
+          msgEl.style.color = 'var(--crimson)';
+          reqHospTextEl?.focus();
+          return;
+        }
+
+        const dateVal = document.getElementById('req-needed-date')?.value;
+        const timeVal = document.getElementById('req-needed-time')?.value || '10:00';
+        const neededBy = dateVal ? new Date(`${dateVal}T${timeVal}`).toISOString() : undefined;
+
+        const res = await window.RaktoApi.request('/requests', {
+          method: 'POST',
+          body: JSON.stringify({
+            bloodGroup: document.getElementById('req-blood-group').value,
+            unitsNeeded: Number(document.getElementById('req-units').value),
+            urgency: document.getElementById('req-urgency').value,
+            neededBy,
+            alertMode: document.getElementById('req-alert-mode').value,
+            hospitalId,
+            contactName: document.getElementById('req-contact-name').value,
+            contactPhone: document.getElementById('req-contact-phone').value,
+            note: document.getElementById('req-note').value,
+          }),
+        });
+        msgEl.textContent = `Request #${res.request.id} published! Alerted ${res.alertsDispatched.length} eligible donor(s).`;
+        msgEl.style.color = 'var(--green)';
+        if (dateVal) {
+          state.calendarMonth = dateVal.slice(0, 7);
+          state.calendarSelectedDate = dateVal;
+        }
+        await Promise.all([loadTicker(), loadTrackingList(), loadBookingCalendar()]);
+        await loadTrackingDetail(res.request.id);
+      } catch (err) {
+        msgEl.textContent = err.message;
+        msgEl.style.color = 'var(--crimson)';
+      }
+    });
+
+    document.getElementById('tracking-request-select').addEventListener('change', (e) => {
+      if (e.target.value) loadTrackingDetail(Number(e.target.value));
+    });
+    document.getElementById('refresh-tracking-btn').addEventListener('click', loadTrackingList);
+    document.getElementById('refresh-leaderboard-btn')?.addEventListener('click', loadLeaderboard);
+    document.getElementById('refresh-stats-btn').addEventListener('click', loadStatsView);
+    document.getElementById('refresh-admin-btn').addEventListener('click', loadAdminView);
+
+    // Profile & Privacy Settings form
+    document.getElementById('donor-privacy-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById('dp-save-msg');
+      try {
+        const areaId = Number(document.getElementById('dp-upazila').value);
+        const { user } = await window.RaktoApi.request('/me/profile', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: document.getElementById('dp-name').value,
+            bloodGroup: document.getElementById('dp-bg').value,
+            areaId,
+            availabilityStatus: document.getElementById('dp-availability').value,
+            lastDonationDate: document.getElementById('dp-last-donation').value || null,
+            quietHoursStart: document.getElementById('dp-quiet-start').value || null,
+            quietHoursEnd: document.getElementById('dp-quiet-end').value || null,
+            showPhone: document.getElementById('dp-show-phone').checked,
+            showEmail: document.getElementById('dp-show-email').checked,
+            hiddenFromSearch: document.getElementById('dp-hidden-search').checked,
+          }),
+        });
+        state.user = user;
+        msgEl.textContent = '✓ Profile, location & privacy settings saved!';
+        msgEl.style.color = 'var(--green)';
+        if (user.donor?.latFuzzed && user.donor?.lngFuzzed) {
+          window.RaktoMap.focusArea(user.donor.latFuzzed, user.donor.lngFuzzed, user.donor.areaName);
+        }
+        await loadDonorHub();
+      } catch (err) {
+        msgEl.textContent = err.message;
+        msgEl.style.color = 'var(--crimson)';
+      }
+    });
+
+    document.getElementById('logout-all-btn').addEventListener('click', async () => {
+      await window.RaktoApi.request('/auth/logout-all', { method: 'POST' });
+      window.RaktoApi.setAuthToken('');
+      await refreshCurrentUser();
+      loadDonorHub();
+    });
+
+    document.getElementById('delete-account-btn').addEventListener('click', async () => {
+      if (!window.confirm('Permanently delete and anonymize all your personal details?')) return;
+      await window.RaktoApi.request('/me', { method: 'DELETE' });
+      window.RaktoApi.setAuthToken('');
+      await refreshCurrentUser();
+      loadDonorHub();
+    });
+
+    // Auth Modal
+    const modal = document.getElementById('auth-modal');
+    const openAuth = async () => {
+      if (state.user) {
+        if (window.RaktoSupabase?.isSupabaseMode()) {
+          await window.RaktoSupabase.signOut();
+        }
+        window.RaktoApi.setAuthToken('');
+        refreshCurrentUser();
+        loadDonorHub();
+        return;
+      }
+      modal.classList.remove('hidden');
+    };
+    document.getElementById('auth-open-btn').addEventListener('click', openAuth);
+    document.getElementById('donor-login-cta').addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('auth-close-btn').addEventListener('click', () => modal.classList.add('hidden'));
+
+    document.querySelectorAll('.auth-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.auth-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        const mode = tab.getAttribute('data-auth-tab');
+        document.getElementById('login-form').classList.toggle('hidden', mode !== 'login');
+        document.getElementById('register-form').classList.toggle('hidden', mode !== 'register');
+        document.getElementById('register-otp-verify').classList.add('hidden');
+        document.getElementById('forgot-password-form')?.classList.add('hidden');
+        document.getElementById('reset-password-form')?.classList.add('hidden');
+        document.getElementById('auth-msg').textContent = '';
+      });
+    });
+
+    document.getElementById('forgot-password-link')?.addEventListener('click', () => {
+      document.getElementById('login-form').classList.add('hidden');
+      document.getElementById('forgot-password-form')?.classList.remove('hidden');
+      document.getElementById('auth-msg').textContent = '';
+    });
+
+    document.getElementById('back-to-login-btn')?.addEventListener('click', () => {
+      document.getElementById('forgot-password-form')?.classList.add('hidden');
+      document.getElementById('login-form').classList.remove('hidden');
+      document.getElementById('auth-msg').textContent = '';
+    });
+
+    document.getElementById('forgot-password-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('auth-msg');
+      msg.textContent = '';
+      const email = document.getElementById('forgot-email').value.trim();
+      try {
+        if (window.RaktoSupabase?.isSupabaseMode()) {
+          await window.RaktoSupabase.sendPasswordReset(email);
+          msg.textContent = 'Password reset link sent! Check your email inbox.';
+          msg.style.color = 'var(--emerald)';
+        } else {
+          msg.textContent = 'Password reset via email is active in Supabase production mode.';
+          msg.style.color = 'var(--amber)';
+        }
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.style.color = 'var(--crimson)';
+      }
+    });
+
+    document.getElementById('reset-password-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('auth-msg');
+      msg.textContent = '';
+      const newPassword = document.getElementById('reset-new-password').value;
+      try {
+        if (window.RaktoSupabase?.isSupabaseMode()) {
+          await window.RaktoSupabase.updatePassword(newPassword);
+          msg.textContent = 'Password updated! You can now sign in.';
+          msg.style.color = 'var(--emerald)';
+          document.getElementById('reset-password-form').classList.add('hidden');
+          document.getElementById('login-form').classList.remove('hidden');
+        }
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.style.color = 'var(--crimson)';
+      }
+    });
+
+    if (window.RaktoSupabase?.isSupabaseMode()) {
+      window.RaktoSupabase.initAuthListener({
+        onPasswordRecovery: () => {
+          modal.classList.remove('hidden');
+          document.getElementById('login-form').classList.add('hidden');
+          document.getElementById('register-form').classList.add('hidden');
+          document.getElementById('forgot-password-form')?.classList.add('hidden');
+          document.getElementById('reset-password-form')?.classList.remove('hidden');
+        },
+      });
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('auth-msg');
+      msg.textContent = '';
+      try {
+        if (window.RaktoSupabase?.isSupabaseMode()) {
+          const sbData = await window.RaktoSupabase.signIn({
+            email: document.getElementById('login-identifier').value.trim(),
+            password: document.getElementById('login-password').value,
+          });
+          window.RaktoApi.setAuthToken(sbData.session?.access_token || '');
+          const sb = window.RaktoSupabase.getClient();
+          const { data: appUser } = await sb
+            .from('users')
+            .select('*, donors(*)')
+            .eq('auth_uid', sbData.user.id)
+            .single();
+          state.user = appUser || { id: sbData.user.id, email: sbData.user.email, name: sbData.user.user_metadata?.name || 'User' };
+          if (state.user?.id) {
+            window.RaktoSupabase.subscribeToNotifications(state.user.id, () => loadDonorHub());
+          }
+          updateAuthUi();
+          modal.classList.add('hidden');
+          await Promise.all([runDonorSearch(), loadDonorHub()]);
+          return;
+        }
+        const res = await window.RaktoApi.request('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            identifier: document.getElementById('login-identifier').value,
+            password: document.getElementById('login-password').value,
+          }),
+        });
+        window.RaktoApi.setAuthToken(res.token);
+        state.user = res.user;
+        updateAuthUi();
+        modal.classList.add('hidden');
+        await Promise.all([runDonorSearch(), loadDonorHub()]);
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.style.color = 'var(--crimson)';
+      }
+    });
+
+    let pendingRegTarget = '';
+    let regLocationMode = 'manual';
+    document.querySelectorAll('[data-reg-loc-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        regLocationMode = btn.getAttribute('data-reg-loc-mode');
+        document.querySelectorAll('[data-reg-loc-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+        document.getElementById('reg-loc-manual-panel')?.classList.toggle('hidden', regLocationMode !== 'manual');
+        document.getElementById('reg-loc-list-panel')?.classList.toggle('hidden', regLocationMode !== 'list');
+        const manualInput = document.getElementById('reg-manual-location');
+        if (manualInput) manualInput.required = regLocationMode === 'manual';
+      });
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('auth-msg');
+      msg.textContent = '';
+      try {
+        const email = document.getElementById('reg-email').value;
+        const phone = document.getElementById('reg-phone').value;
+        pendingRegTarget = email.trim().toLowerCase();
+        const manualLocation = regLocationMode === 'manual' ? document.getElementById('reg-manual-location')?.value.trim() : '';
+        const manualLat = regLocationMode === 'manual' ? document.getElementById('reg-manual-lat')?.value : '';
+        const manualLng = regLocationMode === 'manual' ? document.getElementById('reg-manual-lng')?.value : '';
+        const donorProfile = {
+          bloodGroup: document.getElementById('reg-bg').value,
+          gender: document.getElementById('reg-gender').value,
+          dateOfBirth: document.getElementById('reg-dob').value,
+          healthDeclared: document.getElementById('reg-health').checked,
+        };
+        if (regLocationMode === 'manual') {
+          donorProfile.manualLocation = manualLocation;
+          if (manualLat && manualLng) {
+            donorProfile.lat = Number(manualLat);
+            donorProfile.lng = Number(manualLng);
+          }
+        } else {
+          donorProfile.areaId = Number(document.getElementById('reg-area').value);
+        }
+
+        if (window.RaktoSupabase?.isSupabaseMode()) {
+          await window.RaktoSupabase.signUp({
+            email: email.trim().toLowerCase(),
+            password: document.getElementById('reg-password').value,
+            name: document.getElementById('reg-name').value.trim(),
+            phone: phone.trim(),
+            preferredLanguage: state.lang || 'en',
+          });
+          msg.textContent = 'Account created! Please check your email and click the verification link (sent via Resend) to activate your account.';
+          msg.style.color = 'var(--emerald)';
+          document.getElementById('register-form').classList.add('hidden');
+          return;
+        }
+
+        const res = await window.RaktoApi.request('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('reg-name').value,
+            email,
+            phone,
+            password: document.getElementById('reg-password').value,
+            role: 'donor',
+            donorProfile,
+          }),
+        });
+        document.getElementById('register-form').classList.add('hidden');
+        document.getElementById('register-otp-verify').classList.remove('hidden');
+        if (res.devOtpPreview) {
+          const p = document.getElementById('reg-otp-preview');
+          p.textContent = `Dev Email OTP preview: ${res.devOtpPreview}`;
+          p.classList.remove('hidden');
+        }
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.style.color = 'var(--crimson)';
+      }
+    });
+
+    document.getElementById('reg-otp-confirm-btn').addEventListener('click', async () => {
+      const msg = document.getElementById('auth-msg');
+      try {
+        const res = await window.RaktoApi.request('/auth/otp/verify', {
+          method: 'POST',
+          body: JSON.stringify({
+            target: pendingRegTarget,
+            purpose: 'register',
+            code: document.getElementById('reg-otp-code').value,
+          }),
+        });
+        window.RaktoApi.setAuthToken(res.token);
+        state.user = res.user;
+        updateAuthUi();
+        modal.classList.add('hidden');
+        await Promise.all([runDonorSearch(), loadDonorHub()]);
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.style.color = 'var(--crimson)';
+      }
+    });
+
+    // Encrypted Chat Modal
+    document.getElementById('chat-close-btn')?.addEventListener('click', () => {
+      state.activeChatAlertId = null;
+      if (window.RaktoSupabase?.isSupabaseMode()) {
+        window.RaktoSupabase.unsubscribeChat();
+      }
+      document.getElementById('chat-modal')?.classList.add('hidden');
+    });
+
+    document.getElementById('chat-send-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.activeChatAlertId) return;
+      const input = document.getElementById('chat-input');
+      const errEl = document.getElementById('chat-msg-error');
+      errEl.textContent = '';
+      const text = input.value.trim();
+      if (!text) return;
+      try {
+        if (window.RaktoSupabase?.isSupabaseMode()) {
+          const sb = window.RaktoSupabase.getClient();
+          const alertId = Number(state.activeChatAlertId);
+          const { data: alertRow, error: alertErr } = await sb
+            .from('request_alerts')
+            .select('id, request_id, donor_id, blood_requests(requester_id)')
+            .eq('id', alertId)
+            .single();
+          if (alertErr || !alertRow) throw new Error('Chat channel not found.');
+          const myId = state.user?.id;
+          const isDonor = alertRow.donor_id === myId;
+          const senderRole = isDonor ? 'donor' : 'requester';
+          const recipientUserId = isDonor ? alertRow.blood_requests?.requester_id : alertRow.donor_id;
+          const { error: insertErr } = await sb.from('chat_messages').insert({
+            alert_id: alertId,
+            request_id: alertRow.request_id,
+            sender_id: myId,
+            sender_role: senderRole,
+            message_text: text,
+          });
+          if (insertErr) throw insertErr;
+          input.value = '';
+          if (recipientUserId) {
+            window.RaktoSupabase.dispatchEmailNotification({
+              recipientUserId,
+              type: 'message',
+              title: 'New Secure Message on RoktoLink',
+              body: text.slice(0, 140),
+            }).catch(() => {});
+          }
+          await loadChatMessages(state.activeChatAlertId);
+          return;
+        }
+        await window.RaktoApi.request(`/chats/${state.activeChatAlertId}/messages`, {
+          method: 'POST',
+          body: JSON.stringify({ message: text }),
+        });
+        input.value = '';
+        await loadChatMessages(state.activeChatAlertId);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.color = 'var(--crimson)';
+      }
+    });
+  }
+
+  async function openChatModal(alertId) {
+    state.activeChatAlertId = alertId;
+    const modal = document.getElementById('chat-modal');
+    const errEl = document.getElementById('chat-msg-error');
+    if (errEl) errEl.textContent = '';
+    modal?.classList.remove('hidden');
+    await loadChatMessages(alertId);
+    if (window.RaktoSupabase?.isSupabaseMode()) {
+      window.RaktoSupabase.subscribeToChat(alertId, () => loadChatMessages(alertId));
+    }
+    document.getElementById('chat-input')?.focus();
+  }
+
+  async function loadChatMessages(alertId) {
+    const listEl = document.getElementById('chat-messages-list');
+    const subEl = document.getElementById('chat-modal-subtitle');
+    if (!listEl) return;
+    try {
+      let data;
+      if (window.RaktoSupabase?.isSupabaseMode()) {
+        const sb = window.RaktoSupabase.getClient();
+        const { data: rows, error } = await sb
+          .from('chat_messages')
+          .select('id, alert_id, request_id, sender_id, sender_role, message_text, created_at')
+          .eq('alert_id', Number(alertId))
+          .order('id', { ascending: true })
+          .limit(200);
+        if (error) throw error;
+        data = {
+          bloodGroup: '',
+          hospitalName: 'Verified Channel',
+          encryption: 'Supabase RLS + TLS',
+          myRole: 'participant',
+          messages: (rows || []).map((m) => ({
+            id: m.id,
+            senderRole: m.sender_role,
+            isMine: m.sender_id === state.user?.id,
+            text: m.message_text,
+            createdAt: m.created_at,
+          })),
+        };
+      } else {
+        data = await window.RaktoApi.request(`/chats/${alertId}/messages`);
+      }
+      if (subEl) {
+        subEl.textContent = `${data.bloodGroup} • ${data.hospitalName} • ${data.encryption} (${data.myRole})`;
+      }
+      listEl.innerHTML = !data.messages.length
+        ? '<p class="muted-note" style="margin:auto;text-align:center;">No messages yet. Coordinate hospital arrival details securely.</p>'
+        : data.messages
+            .map(
+              (m) => `
+          <div class="chat-bubble ${m.isMine ? 'mine' : 'theirs'}">
+            <div>${esc(m.text)}</div>
+            <div class="chat-bubble-meta">
+              <span>${m.isMine ? 'You' : esc(m.senderRole)}</span>
+              <span>${esc(String(m.createdAt || '').slice(11, 16))}</span>
+            </div>
+          </div>`
+            )
+            .join('');
+      listEl.scrollTop = listEl.scrollHeight;
+    } catch (err) {
+      listEl.innerHTML = `<p class="muted-note" style="color:var(--crimson);">${esc(err.message)}</p>`;
+    }
+  }
+
+  function initBloodGroupPills() {
+    const pairs = [
+      { containerId: 'search-bg-pills', selectId: 'search-blood-group', includeAll: true, onPick: () => runDonorSearch() },
+      { containerId: 'req-bg-pills', selectId: 'req-blood-group', includeAll: false, onPick: null },
+    ];
+
+    pairs.forEach(({ containerId, selectId, includeAll, onPick }) => {
+      const container = document.getElementById(containerId);
+      const select = document.getElementById(selectId);
+      if (!container || !select) return;
+
+      const options = includeAll ? ['', ...BLOOD_GROUPS] : [...BLOOD_GROUPS];
+      const syncActive = () => {
+        const val = select.value;
+        container.querySelectorAll('.bg-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-bg') === val);
+        });
+      };
+
+      container.innerHTML = '';
+      options.forEach((bg) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bg-pill';
+        btn.setAttribute('data-bg', bg);
+        btn.textContent = bg || 'All';
+        btn.addEventListener('click', () => {
+          select.value = bg;
+          syncActive();
+          if (onPick) onPick();
+        });
+        container.appendChild(btn);
+      });
+
+      select.addEventListener('change', syncActive);
+      syncActive();
+    });
+  }
+
+  function syncReqHospitalDisplay() {
+    const select = document.getElementById('req-hospital');
+    const textInput = document.getElementById('req-hospital-text');
+    const clearBtn = document.getElementById('req-hospital-clear');
+    const badge = document.getElementById('req-hospital-selected-badge');
+    if (!select || !textInput) return;
+
+    const hosp = state.hospitals.find((h) => String(h.id) === String(select.value));
+    if (hosp) {
+      textInput.value = `${hosp.name} — ${hosp.area_name}`;
+      clearBtn?.classList.remove('hidden');
+      if (badge) {
+        badge.innerHTML = `<span class="hospital-pill-dot"></span><span>Selected: <strong>${esc(hosp.name)}</strong> (${esc(hosp.area_name)})</span>`;
+        badge.classList.remove('hidden');
+      }
+    } else {
+      clearBtn?.classList.add('hidden');
+      badge?.classList.add('hidden');
+    }
+  }
+
+  function initHospitalCombobox() {
+    const combobox = document.getElementById('req-hospital-combobox');
+    const textInput = document.getElementById('req-hospital-text');
+    const select = document.getElementById('req-hospital');
+    const dropdown = document.getElementById('req-hospital-dropdown');
+    const clearBtn = document.getElementById('req-hospital-clear');
+    const toggleBtn = document.getElementById('req-hospital-toggle');
+    if (!combobox || !textInput || !select || !dropdown) return;
+
+    let activeIdx = -1;
+    let filtered = [];
+
+    const closeDropdown = () => {
+      dropdown.classList.add('hidden');
+      textInput.setAttribute('aria-expanded', 'false');
+      activeIdx = -1;
+    };
+
+    const pickHospital = (hosp) => {
+      select.value = String(hosp.id);
+      syncReqHospitalDisplay();
+      closeDropdown();
+    };
+
+    const renderList = (query = '') => {
+      const q = query.trim().toLowerCase();
+      filtered = !q
+        ? state.hospitals
+        : state.hospitals.filter(
+            (h) =>
+              h.name.toLowerCase().includes(q) ||
+              (h.area_name && h.area_name.toLowerCase().includes(q)) ||
+              (h.name_bn && h.name_bn.includes(query.trim()))
+          );
+
+      activeIdx = filtered.length ? 0 : -1;
+      if (!filtered.length) {
+        dropdown.innerHTML = `<div class="hospital-option-empty">No matching hospital found for "${esc(query.trim())}"</div>`;
+      } else {
+        dropdown.innerHTML = filtered
+          .map(
+            (h, idx) => `
+            <button type="button" class="hospital-option${String(h.id) === String(select.value) ? ' is-selected' : ''}${idx === activeIdx ? ' is-highlighted' : ''}" role="option" data-hosp-id="${h.id}">
+              <span class="hospital-option-main">
+                <strong>${esc(h.name)}</strong>
+                ${h.name_bn ? `<small>${esc(h.name_bn)}</small>` : ''}
+              </span>
+              <span class="hospital-option-area">${esc(h.area_name)}</span>
+            </button>`
+          )
+          .join('');
+
+        dropdown.querySelectorAll('.hospital-option').forEach((btn) => {
+          btn.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            const hosp = state.hospitals.find((h) => String(h.id) === btn.getAttribute('data-hosp-id'));
+            if (hosp) pickHospital(hosp);
+          });
+        });
+      }
+      dropdown.classList.remove('hidden');
+      textInput.setAttribute('aria-expanded', 'true');
+    };
+
+    textInput.addEventListener('focus', () => {
+      const selected = state.hospitals.find((h) => String(h.id) === String(select.value));
+      // Show full list if input matches already-selected display so user can easily browse/switch
+      const query = selected && textInput.value === `${selected.name} — ${selected.area_name}` ? '' : textInput.value;
+      renderList(query);
+    });
+
+    textInput.addEventListener('input', () => {
+      select.value = '';
+      document.getElementById('req-hospital-selected-badge')?.classList.add('hidden');
+      clearBtn?.classList.toggle('hidden', !textInput.value);
+      renderList(textInput.value);
+    });
+
+    textInput.addEventListener('keydown', (e) => {
+      if (dropdown.classList.contains('hidden')) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          renderList('');
+        }
+        return;
+      }
+      const items = dropdown.querySelectorAll('.hospital-option');
+      if (!items.length) {
+        if (e.key === 'Escape') closeDropdown();
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % items.length;
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + items.length) % items.length;
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const chosen = filtered[Math.max(0, activeIdx)];
+        if (chosen) pickHospital(chosen);
+        return;
+      } else if (e.key === 'Escape') {
+        closeDropdown();
+        return;
+      } else {
+        return;
+      }
+      items.forEach((el, i) => el.classList.toggle('is-highlighted', i === activeIdx));
+      items[activeIdx]?.scrollIntoView({ block: 'nearest' });
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      select.value = '';
+      textInput.value = '';
+      syncReqHospitalDisplay();
+      renderList('');
+      textInput.focus();
+    });
+
+    toggleBtn?.addEventListener('click', () => {
+      if (dropdown.classList.contains('hidden')) {
+        renderList('');
+        textInput.focus();
+      } else {
+        closeDropdown();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!combobox.contains(e.target)) closeDropdown();
+    });
+  }
+
+  function initSchedulePickers() {
+    const dateInput = document.getElementById('req-needed-date');
+    const timeInput = document.getElementById('req-needed-time');
+    const summaryEl = document.getElementById('req-datetime-summary');
+    const dateChips = document.querySelectorAll('[data-date-preset]');
+    const timeChips = document.querySelectorAll('[data-time-preset]');
+
+    const localIsoDate = (offsetDays = 0) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    const updateSummaryAndChips = () => {
+      const dVal = dateInput?.value || '';
+      const tVal = timeInput?.value || '';
+      const todayStr = localIsoDate(0);
+      const tomorrowStr = localIsoDate(1);
+
+      dateChips.forEach((btn) => {
+        const preset = btn.getAttribute('data-date-preset');
+        const active =
+          (preset === 'today' && dVal === todayStr) ||
+          (preset === 'tomorrow' && dVal === tomorrowStr) ||
+          (preset === 'clear' && !dVal);
+        btn.classList.toggle('is-active', active);
+      });
+
+      timeChips.forEach((btn) => {
+        const preset = btn.getAttribute('data-time-preset');
+        btn.classList.toggle('is-active', Boolean(tVal && preset === tVal));
+      });
+
+      if (!summaryEl) return;
+      if (!dVal) {
+        summaryEl.textContent = 'ASAP — Immediate Emergency Dispatch';
+        summaryEl.classList.remove('is-scheduled');
+        return;
+      }
+      const dateLabel =
+        dVal === todayStr
+          ? 'Today'
+          : dVal === tomorrowStr
+            ? 'Tomorrow'
+            : new Date(`${dVal}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      const timeLabel = tVal
+        ? new Date(`2000-01-01T${tVal}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+        : '10:00 AM (default)';
+      summaryEl.textContent = `Scheduled: ${dateLabel} at ${timeLabel}`;
+      summaryEl.classList.add('is-scheduled');
+    };
+
+    // Make the entire picker card clickable/touchable anywhere inside its bounds
+    document.querySelectorAll('.picker-field[data-picker-for]').forEach((wrapper) => {
+      const targetId = wrapper.getAttribute('data-picker-for');
+      const input = document.getElementById(targetId);
+      if (!input) return;
+
+      const openNativePicker = () => {
+        input.focus({ preventScroll: true });
+        if (typeof input.showPicker === 'function') {
+          try {
+            input.showPicker();
+            return;
+          } catch {
+            // Fallback below if browser blocks showPicker
+          }
+        }
+        input.click();
+      };
+
+      wrapper.addEventListener('click', (e) => {
+        if (e.target !== input) e.preventDefault();
+        openNativePicker();
+      });
+      wrapper.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openNativePicker();
+        }
+      });
+    });
+
+    dateChips.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!dateInput) return;
+        const preset = btn.getAttribute('data-date-preset');
+        if (preset === 'today') dateInput.value = localIsoDate(0);
+        else if (preset === 'tomorrow') dateInput.value = localIsoDate(1);
+        else {
+          dateInput.value = '';
+          if (timeInput) timeInput.value = '';
+        }
+        updateSummaryAndChips();
+      });
+    });
+
+    timeChips.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!timeInput) return;
+        const preset = btn.getAttribute('data-time-preset');
+        if (preset === '+1h') {
+          const d = new Date(Date.now() + 60 * 60 * 1000);
+          timeInput.value = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        } else {
+          timeInput.value = preset;
+        }
+        if (dateInput && !dateInput.value) {
+          dateInput.value = localIsoDate(0);
+        }
+        updateSummaryAndChips();
+      });
+    });
+
+    dateInput?.addEventListener('change', updateSummaryAndChips);
+    timeInput?.addEventListener('change', updateSummaryAndChips);
+    updateSummaryAndChips();
+  }
+
+  function initScrollReveal() {
+    const els = document.querySelectorAll('.reveal-on-scroll');
+    if (!els.length) return;
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      els.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' }
+    );
+    els.forEach((el) => observer.observe(el));
+  }
+
+  function initRoktoBot() {
+    document.getElementById('accident-close-btn')?.addEventListener('click', () => {
+      document.getElementById('accident-modal')?.classList.add('hidden');
+    });
+
+    const toggleBtn = document.getElementById('roktobot-toggle-btn');
+    const closeBtn = document.getElementById('roktobot-close-btn');
+    const drawer = document.getElementById('roktobot-drawer');
+    const form = document.getElementById('roktobot-form');
+    const input = document.getElementById('roktobot-input');
+    const list = document.getElementById('roktobot-messages');
+    if (!toggleBtn || !drawer || !form || !input || !list) return;
+
+    const formatBotReply = (text) =>
+      esc(text)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        .replace(/\n/g, '<br/>');
+
+    const appendMsg = (html, role) => {
+      const div = document.createElement('div');
+      div.className = `roktobot-msg ${role}`;
+      div.innerHTML = html;
+      list.appendChild(div);
+      list.scrollTop = list.scrollHeight;
+    };
+
+    const sendQuestion = async (question) => {
+      const q = String(question || '').trim();
+      if (!q) return;
+      appendMsg(`<div>${esc(q)}</div>`, 'user');
+      input.value = '';
+      try {
+        const res = await window.RaktoApi.request('/ai/chat', {
+          method: 'POST',
+          body: JSON.stringify({ message: q, language: state.lang === 'bn' ? 'bn' : 'auto' }),
+        });
+        appendMsg(
+          `<div>${formatBotReply(res.reply)}</div><small class="roktobot-disclaimer">${esc(res.disclaimer || '')}</small>`,
+          'bot'
+        );
+      } catch (err) {
+        appendMsg(`<div style="color:var(--crimson);">${esc(err.message)}</div>`, 'bot');
+      }
+    };
+
+    toggleBtn.addEventListener('click', () => {
+      const open = drawer.classList.toggle('hidden');
+      toggleBtn.setAttribute('aria-expanded', String(!open));
+      if (!open) input.focus();
+    });
+
+    closeBtn?.addEventListener('click', () => {
+      drawer.classList.add('hidden');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+    });
+
+    document.getElementById('roktobot-clear-btn')?.addEventListener('click', () => {
+      list.innerHTML = `
+        <div class="roktobot-msg bot">
+          <div>Hello! Ask me any specific blood question (e.g., flu, antibiotics, O-, age/weight) and I will answer only what you asked.</div>
+        </div>
+      `;
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendQuestion(input.value);
+    });
+
+    document.querySelectorAll('[data-bot-q]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        sendQuestion(chip.getAttribute('data-bot-q'));
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initBloodGroupPills();
+    initHospitalCombobox();
+    initSchedulePickers();
+    initRoktoBot();
+    initScrollReveal();
+    wireEvents();
+    initGate();
+  });
+})();

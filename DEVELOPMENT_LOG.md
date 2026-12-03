@@ -1,0 +1,108 @@
+# RoktoLink Development Log
+
+> This log tracks every feature, schema update, API endpoint, and UI change so any developer or future chat session can immediately understand the exact state of the project.
+
+---
+
+## 2026-12-01 (Session 2) — AI Suite, BFS Expanding Search & News Accident Broadcast
+
+### Completed Implementation Checklist (2026-12-01 Session 2)
+- [x] **1. Hospital Help Desk & Blood Bank Numbers** (`src/db/schema.sql`, `src/db/index.js`, `src/db/seed.js`, `src/routes/api.js`) — Added `help_desk_phone` & `blood_bank_phone` to `hospitals` table, safe migrations, seeded contacts, and exposed them on `/api/v1/hospitals`.
+- [x] **2. BFS Expanding-Radius Donor Search** (`src/services/matchingService.js`, `src/routes/api.js`, `public/js/app.js`) — Added `searchDonorsBfs()` starting at requested radius (default `5 km`) and expanding `+1 km` per ring up to `50 km` when no donors are found, reporting `initialRadiusKm`, `radiusKm`, `bfsExpanded`, and `expansionSteps`.
+- [x] **3. Blood-Related AI Chatbot (RoktoBot)** (`src/services/aiService.js`, `src/routes/api.js`, `public/index.html`, `public/js/app.js`, `public/css/styles.css`) — Added `POST /api/v1/ai/chat` + floating **RoktoBot AI** drawer answering all blood, compatibility, eligibility, medication, women's health, post-donation care, and platform questions in EN & বাংলা (supports optional `LLM_API_URL`/`LLM_API_KEY` with rich offline fallback).
+- [x] **4. Enhanced Smart Parser & Landmark Resolver** (`src/services/requestService.js`) — Added Banglish/abbreviation rules (`DMCH`, `CMCH`, `RMCH`, `SOMCH`, `KMCH`, `NICVD`, `BIRDEM`, `CMH`, `Mitford`) & area-landmark hospital matching.
+- [x] **5. Emergency Spam/Risk Scorer, Learned Predictor & Post-Accept Checklist** (`src/services/requestService.js`, `src/services/matchingService.js`, `src/services/alertService.js`) — Added URL/repeated-char/frequency risk flagging, donor experience/warning terms in `predictAcceptanceProbability()`, and `arrivalChecklist` returned on alert accept.
+- [x] **6. Bangladesh News Portal Accident Scanner & Emergency Broadcast** (`src/services/newsAccidentService.js`, `src/routes/api.js`, `public/index.html`, `public/js/app.js`, `public/css/styles.css`) — Added Google News BD (EN & BN) RSS accident scanner (`GET /api/v1/news/accidents`), destination/regional trauma hospital matcher, live broadcast `ACCIDENT` pills, and `#accident-modal` with clickable `tel:` Help Desk, Blood Bank, and `999` numbers + one-click blood request creation.
+- [x] **7. Automated Tests & Final Verification** (`tests/features.test.js`, `npm.cmd test`) — Verified `10/10` tests passing.
+
+### Left for Next Session
+- Connect real `LLM_API_URL` + `LLM_API_KEY` (e.g. Gemini/Groq/OpenAI) in `.env` if external generative LLM responses are desired alongside the offline knowledge base.
+- Verify live RSS feed matching in a browser session with active internet and test `#accident-modal` & `#roktobot-widget` on mobile + Night Duty dark mode.
+- Add dedicated UI rendering for `arrivalChecklist` inside the Donor Hub accepted-alert card (`#donor-alerts-list`) if desired.
+
+---
+
+## 2026-12-01 — Request Page UX, Live Broadcast & Secondary Views Polish
+
+### 1. Unified Hospital Combobox (`public/index.html`, `public/js/app.js`, `public/css/styles.css`)
+- Removed the overlapping `<input>` + `<select>` hospital controls on the Blood Request page (`#view-request`) and replaced them with a single searchable **Hospital Combobox** (`#req-hospital-combobox`) supporting live search across English name, Bangla name, and area/district, keyboard navigation, clear/toggle controls, and automatic sync from Smart Auto-Fill (`#parse-text-btn`) and Find Blood (`#jump-to-request-btn`).
+
+### 2. Touch-Anywhere Date & Time Schedule Card (`public/index.html`, `public/js/app.js`, `public/css/styles.css`)
+- Wrapped `#req-needed-date` and `#req-needed-time` in `.schedule-card` with `.picker-field` cards where tapping/clicking **anywhere** inside the card opens the native date/time picker (via stretched indicator + `showPicker()` fallback).
+- Wired all quick preset chips (`Today`, `Tomorrow`, `ASAP`, `+1 hr`, `10:00 AM`, `04:00 PM`, `08:00 PM`) and live `#req-datetime-summary` badge updates.
+
+### 3. Live Emergency Broadcast Upgrade (`public/index.html`, `public/js/app.js`, `public/css/styles.css`)
+- Added an animated Ambulance SVG (driving motion + flashing beacon), a `24/7 HOSPITAL DISPATCH` hospital icon badge, blood-group dispatch pills, and smooth continuous marquee scrolling (pauses on hover/focus).
+
+### 4. Secondary Pages UI Finishes (`public/index.html`, `public/css/styles.css`)
+- Kept the main Find Blood & Map page (`#view-search`) untouched while adding `.view-hero-strip` banners with floating SVG icons, complementary sky/amber/emerald/crimson accent bars, and animated stats bars to `#view-request`, `#view-leaderboard`, `#view-donor`, `#view-stats`, and `#view-admin`.
+
+### 5. Remaining / Next Session Tasks
+- Visual & touch QA on mobile and Night Duty dark mode.
+- Optional `.picker-field` wrapper upgrade for Donor Hub date/time inputs (`#dp-last-donation`, `#dp-quiet-start`, `#dp-quiet-end`).
+- Decide on custom/unlisted hospital fallback for hospitals outside the 50+ seeded list.
+- Production SMTP/SMS gateway integration and persistent DB configuration for hosting.
+
+---
+
+## 2026-11-26 — Major Feature & UI Polish Release
+
+### 1. Database Schema & Safe Migrations (`src/db/schema.sql`, `src/db/index.js`)
+- Added `nid_hash` (unique HMAC-SHA256), `nid_enc` (AES-256-GCM), `nid_masked`, `is_verified_user`, `show_phone`, `show_email`, and `warnings_count` to `users`.
+- Added `untrust_reports` table (`reporter_id`, `donor_id`, `request_id`, `reason`, `created_at`) to track no-show / untrust reports.
+- Added `runMigrations(db)` in `src/db/index.js` so existing SQLite databases (`data/raktolink.db`) automatically receive new columns and indexes on startup without data loss.
+
+### 2. All-Bangladesh Hospitals & Zila/Upazila/Area Hierarchy (`src/db/seed.js`)
+- Expanded `AREAS_SEED` to cover all **8 Divisions**, major **Districts (Zilas)**, and **Upazilas / Areas** linked via `parent_id` for cascading selection.
+- Expanded `HOSPITALS_SEED` to **50+ real hospitals** across Dhaka, Gazipur, Narayanganj, Tangail, Faridpur, Chattogram, Cumilla, Cox's Bazar, Noakhali, Sylhet, Moulvibazar, Rajshahi, Bogura, Pabna, Khulna, Jashore, Kushtia, Mymensingh, Jamalpur, Rangpur, Dinajpur, Barishal, and Patuakhali.
+- Added `syncBangladeshGeoData(db)` so existing databases are automatically populated with new areas and hospitals.
+
+### 3. Mandatory Registration Fields, Email OTP & Verification (`src/services/authService.js`, `src/utils/crypto.js`)
+- Added `maskNid()` in `src/utils/crypto.js`.
+- Made **Full Name**, **Email**, **Phone Number**, and **Bangladesh NID (10, 13, or 17 digits)** mandatory in `registerUser()`.
+- NID is encrypted at rest (`nid_enc`), hashed (`nid_hash`) to prevent duplicate accounts, and masked (`nid_masked`) for profile display.
+- Registration sends a 6-digit OTP to **Email** (`purpose: 'register'`). Verifying OTP sets `is_verified_user = 1`.
+- Added `updateDonorSettings()` / `PATCH /api/v1/me/profile` so users can update their name, blood group, Zila/Upazila/Area (updating their fuzzed map coordinates), availability, quiet hours, `showPhone`, `showEmail`, and `hiddenFromSearch`.
+
+### 4. Sign-In Required for Finding Blood, Girls' Privacy Shield & Direct Notify (`src/services/matchingService.js`, `src/services/alertService.js`, `src/routes/api.js`)
+- `GET /api/v1/donors/search` now requires authentication (`requireAuth`).
+- **Girls' Privacy Shield**: Female donors (`gender === 'female'`) never have their phone number or email exposed directly in public search results, even if `show_phone` is toggled on. Blood finders use the **Notify** button instead.
+- Non-female donors who enable `show_phone` / `show_email` in Profile Settings have their `directPhone` / `directEmail` displayed to signed-in blood finders.
+- Added `POST /api/v1/donors/:donorId/notify` (`notifySingleDonor`) which queues both **Email** and **SMS** notifications for the donor and increments `alerts_received`.
+
+### 5. Leaderboard & Untrust 2-Warning Auto-Ban System (`src/services/adminService.js`, `src/services/penaltyService.js`, `src/services/donationService.js`)
+- Added `GET /api/v1/leaderboard` (`getLeaderboard`) ranking top verified donors by `successful_donations` and `rank_score`.
+- Added `POST /api/v1/donors/:donorId/untrust` (`untrustDonor`) to report donors who promised to donate and did not show up.
+  - 1st warning: increments `warnings_count` to `1` and logs a `warning` penalty + notification.
+  - 2nd warning (`warnings_count >= 2`): automatically sets `users.status = 'banned'`, hides donor from search, and logs a permanent `ban` penalty.
+- Updated `confirmDonation(..., { noShow: true })` to also increment `warnings_count` and trigger the 2-warning auto-ban.
+
+### 6. Ironclad Terms & Conditions (`src/services/accessService.js`)
+- Updated `getTermsDocument()` (version `2026.2`) with clear, bilingual (**EN / বাংলা**) Terms & Conditions covering:
+  - Coordination-only role (not a hospital/blood bank).
+  - Zero-liability & assumption of risk (mandatory hospital cross-matching & pathogen screening).
+  - No guarantee of donor arrival.
+  - 2-warning auto-ban policy.
+  - Encrypted NID verification & Girls' Privacy Shield.
+
+### 7. Prototype-Inspired UI, Working Map, Animations & Bilingual EN/বাংলা (`public/index.html`, `public/css/styles.css`, `public/js/map.js`, `public/js/i18n.js`, `public/js/app.js`)
+- Switched Leaflet assets in `public/index.html` to `/lib/leaflet/leaflet.css` and `/lib/leaflet/leaflet.js` (served locally by Express to satisfy Helmet CSP).
+- Fixed `public/js/map.js` initialization and added `focusArea(lat, lng, label)` to mark user-selected Zila/Upazila/Area and hospitals on the map.
+- Redesigned the Hero section after `prototype example/Screenshot 2026-11-26 011346.png` with an emerald geometric banner, 3-column layout (Need Blood live requests card, animated floating blood drop + beating heart + EKG centerpiece, Want to Donate eligibility card).
+- Added **Hospital Name Search** (with `<datalist>` autocomplete), **Zila → Upazila/Area** cascading selectors, **Leaderboard** view (top-3 podium + ranked list), **My Profile & Hub** with privacy toggles, **Terms & Conditions** modal, and complete **EN | বাংলা** translations.
+
+### 8. Automated Tests (`tests/core.test.js`)
+- Updated and expanded `tests/core.test.js` to verify:
+  - Mandatory Entry Gate & 45+ Bangladesh hospitals.
+  - `401` on unauthenticated `/donors/search`.
+  - Mandatory NID/Email/Phone registration & Email OTP verification.
+  - `showPhone` toggle vs. Girls' Privacy Shield.
+  - Direct `POST /donors/:id/notify` (Email + SMS).
+  - `GET /leaderboard`.
+  - `POST /donors/:id/untrust` 2-warning auto-ban & login block.
+
+### 9. Map Tile Layers, CSP & Geolocation Fallback (`src/server.js`, `public/js/map.js`, `public/index.html`, `public/js/app.js`)
+- Expanded Helmet `imgSrc` CSP in `src/server.js` to allow Google Maps tiles (`mt0..mt3.google.com`), CartoDB, and OpenStreetMap.
+- Added Google Maps Streets, OpenStreetMap, and Google Satellite layer switcher in `public/js/map.js` with automatic tile-error fallback to OpenStreetMap, plus `invalidateSize()` timers and window resize listener.
+- Added a fallback Bangladesh Zila selector in the Entry Gate if browser GPS permission is blocked/unavailable.
+
