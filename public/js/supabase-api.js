@@ -31,19 +31,34 @@ window.RaktoSupabaseApi = (() => {
 
   async function getCurrentAppUser() {
     const client = sb();
-    const { data: authData } = await client.auth.getUser();
-    const authUser = authData?.user;
+    const { data: sessionData } = await client.auth.getSession();
+    let authUser = sessionData?.session?.user || null;
+    if (!authUser) {
+      const { data: authData } = await client.auth.getUser();
+      authUser = authData?.user || null;
+    }
     if (!authUser) return null;
 
     const { data: userRow } = await client
       .from('users')
-      .select('*, donors(*, areas(id, name, parent_id))')
+      .select('*')
       .eq('auth_uid', authUser.id)
       .maybeSingle();
 
-    if (!userRow) return null;
-    const rawDonor = Array.isArray(userRow.donors) ? userRow.donors[0] : userRow.donors;
-    const isVerified = Boolean(authUser.email_confirmed_at || userRow.is_verified_user);
+    const meta = authUser.user_metadata || {};
+    let rawDonor = null;
+    let isAdmin = false;
+
+    if (userRow?.id) {
+      const [donorRes, adminRes] = await Promise.all([
+        client.from('donors').select('*').eq('user_id', userRow.id).maybeSingle(),
+        client.from('admins').select('admin_level').eq('user_id', userRow.id).maybeSingle(),
+      ]);
+      rawDonor = donorRes?.data || null;
+      isAdmin = Boolean(adminRes?.data || userRow.is_admin);
+    }
+
+    const isVerified = Boolean(authUser.email_confirmed_at || userRow?.is_verified_user);
     const lastDon = rawDonor?.last_donation_date || null;
     const daysSince = lastDon ? Math.floor((Date.now() - new Date(lastDon).getTime()) / 86400000) : null;
     const eligible = daysSince === null || daysSince >= 90;
@@ -54,8 +69,8 @@ window.RaktoSupabaseApi = (() => {
           bloodGroup: rawDonor.blood_group,
           gender: rawDonor.gender,
           areaId: rawDonor.area_id,
-          areaParentId: rawDonor.areas?.parent_id || null,
-          areaName: rawDonor.areas?.name || rawDonor.manual_location || 'Bangladesh',
+          areaParentId: null,
+          areaName: rawDonor.manual_location || 'Bangladesh',
           availabilityStatus: rawDonor.availability_status || 'available',
           lastDonationDate: lastDon,
           quietHoursStart: rawDonor.quiet_hours_start || '',
@@ -66,20 +81,44 @@ window.RaktoSupabaseApi = (() => {
           successfulDonations: rawDonor.successful_donations || 0,
           eligibility: { eligible, daysSince },
         }
-      : null;
+      : meta.blood_group
+        ? {
+            bloodGroup: meta.blood_group,
+            gender: meta.gender || 'male',
+            areaId: meta.area_id || 1,
+            areaParentId: null,
+            areaName: meta.manual_location || 'Bangladesh',
+            availabilityStatus: 'available',
+            lastDonationDate: null,
+            quietHoursStart: '',
+            quietHoursEnd: '',
+            hiddenFromSearch: false,
+            latFuzzed: 23.8103,
+            lngFuzzed: 90.4125,
+            successfulDonations: 0,
+            eligibility: { eligible: true, daysSince: null },
+          }
+        : null;
 
+    const displayName = userRow?.name || meta.name || (authUser.email ? authUser.email.split('@')[0] : 'User');
     return {
-      ...userRow,
+      ...(userRow || {}),
+      id: userRow?.id || authUser.id,
+      auth_uid: authUser.id,
+      name: displayName,
+      nameMasked: userRow?.name_masked || displayName,
+      email: userRow?.email || authUser.email,
+      phone: userRow?.phone || meta.phone || '',
       donor,
       isVerifiedUser: isVerified,
       email_verified: isVerified,
-      showPhone: Boolean(userRow.show_phone),
-      showEmail: Boolean(userRow.show_email),
-      warningsCount: userRow.warnings_count || 0,
+      showPhone: userRow ? Boolean(userRow.show_phone) : Boolean(meta.show_phone ?? true),
+      showEmail: userRow ? Boolean(userRow.show_email) : false,
+      warningsCount: userRow?.warnings_count || 0,
       roles: {
         donor: Boolean(donor),
         requester: true,
-        admin: Boolean(userRow.is_admin),
+        admin: isAdmin,
       },
     };
   }

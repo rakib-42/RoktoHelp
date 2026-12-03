@@ -482,6 +482,10 @@
   }
 
   async function refreshCurrentUser() {
+    if (window.RaktoSupabase?.isSupabaseMode() && !window.RaktoApi.getAuthToken()) {
+      const sbToken = await window.RaktoSupabase.getAccessToken().catch(() => '');
+      if (sbToken) window.RaktoApi.setAuthToken(sbToken);
+    }
     if (!window.RaktoApi.getAuthToken()) {
       state.user = null;
       updateAuthUi();
