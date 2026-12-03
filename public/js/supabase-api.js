@@ -294,18 +294,36 @@ window.RaktoSupabaseApi = (() => {
 
       if (body.donorProfile || body.bloodGroup) {
         const dp = body.donorProfile || {};
+        const requestedAreaId = Number(dp.areaId || body.areaId || user.donor?.area_id || 1);
+        let safeAreaId = requestedAreaId;
+        let areaLat = dp.lat !== undefined ? Number(dp.lat) : (user.donor?.lat_fuzzed ?? 23.8103);
+        let areaLng = dp.lng !== undefined ? Number(dp.lng) : (user.donor?.lng_fuzzed ?? 90.4125);
+
+        const staticAreas = await fetch('/data/areas.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
+        const pickedStatic = Array.isArray(staticAreas) ? staticAreas.find((a) => Number(a.id) === requestedAreaId) : null;
+        if (pickedStatic && dp.lat === undefined) {
+          areaLat = fuzzCoord(pickedStatic.latitude);
+          areaLng = fuzzCoord(pickedStatic.longitude);
+        }
+
+        const { data: areaCheck } = await client.from('areas').select('id').eq('id', requestedAreaId).maybeSingle();
+        if (!areaCheck) {
+          const { data: firstArea } = await client.from('areas').select('id').limit(1).maybeSingle();
+          safeAreaId = firstArea?.id || 1;
+        }
+
         const donorPayload = {
           user_id: user.id,
           blood_group: dp.bloodGroup || body.bloodGroup || user.donor?.blood_group || 'O+',
           date_of_birth: dp.dateOfBirth || user.donor?.date_of_birth || '1998-01-01',
           gender: dp.gender || body.gender || user.donor?.gender || 'male',
-          availability_status: dp.availabilityStatus || (dp.isAvailable === false ? 'unavailable' : 'available'),
-          area_id: dp.areaId || user.donor?.area_id || 1,
-          manual_location: dp.manualLocation ?? user.donor?.manual_location ?? null,
-          lat_fuzzed: dp.lat !== undefined ? Number(dp.lat) : (user.donor?.lat_fuzzed ?? 23.8103),
-          lng_fuzzed: dp.lng !== undefined ? Number(dp.lng) : (user.donor?.lng_fuzzed ?? 90.4125),
-          last_donation_date: dp.lastDonationDate || dp.lastDonatedAt || user.donor?.last_donation_date || null,
-          hidden_from_search: dp.hiddenFromSearch !== undefined ? Boolean(dp.hiddenFromSearch) : Boolean(user.donor?.hidden_from_search),
+          availability_status: dp.availabilityStatus || body.availabilityStatus || (dp.isAvailable === false ? 'unavailable' : 'available'),
+          area_id: safeAreaId,
+          manual_location: dp.manualLocation ?? pickedStatic?.name ?? user.donor?.manual_location ?? null,
+          lat_fuzzed: areaLat,
+          lng_fuzzed: areaLng,
+          last_donation_date: dp.lastDonationDate || dp.lastDonatedAt || body.lastDonationDate || user.donor?.last_donation_date || null,
+          hidden_from_search: dp.hiddenFromSearch !== undefined ? Boolean(dp.hiddenFromSearch) : Boolean(body.hiddenFromSearch ?? user.donor?.hidden_from_search),
         };
         const { error } = await client.from('donors').upsert(donorPayload, { onConflict: 'user_id' });
         if (error) throw new Error(error.message);

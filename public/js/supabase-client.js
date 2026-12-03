@@ -55,6 +55,16 @@ window.RaktoSupabase = (() => {
       },
     });
     if (error) throw error;
+    // Supabase returns identities: [] when the email already exists (unconfirmed or confirmed) without sending a new email.
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      const { error: resendErr } = await sb.auth.resend({
+        type: 'signup',
+        email: String(email || '').trim().toLowerCase(),
+      });
+      if (resendErr) {
+        throw new Error('This email is already registered. Please sign in or reset your password.');
+      }
+    }
     return data;
   }
 

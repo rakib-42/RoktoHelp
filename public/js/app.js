@@ -2129,6 +2129,61 @@
 
     let pendingRegTarget = '';
     let pendingRegDonorProfile = null;
+    const OTP_COOLDOWN_SEC = 60;
+    const OTP_MAX_RESENDS = 2;
+    let otpTimerId = null;
+
+    function getOtpRateState(email) {
+      try {
+        const raw = sessionStorage.getItem(`roktohelp_otp_limit_${email}`);
+        return raw ? JSON.parse(raw) : { count: 0, nextAllowedAt: 0 };
+      } catch (_) {
+        return { count: 0, nextAllowedAt: 0 };
+      }
+    }
+
+    function setOtpRateState(email, nextState) {
+      try {
+        sessionStorage.setItem(`roktohelp_otp_limit_${email}`, JSON.stringify(nextState));
+      } catch (_) {}
+    }
+
+    function updateResendButtonTimer(email) {
+      const btn = document.getElementById('reg-otp-resend-btn');
+      if (!btn) return;
+      if (otpTimerId) {
+        clearInterval(otpTimerId);
+        otpTimerId = null;
+      }
+
+      const tick = () => {
+        const rate = getOtpRateState(email);
+        if (rate.count >= OTP_MAX_RESENDS) {
+          btn.disabled = true;
+          btn.textContent = 'Resend Limit Reached';
+          if (otpTimerId) {
+            clearInterval(otpTimerId);
+            otpTimerId = null;
+          }
+          return;
+        }
+        const remaining = Math.ceil((rate.nextAllowedAt - Date.now()) / 1000);
+        if (remaining > 0) {
+          btn.disabled = true;
+          btn.textContent = `Resend OTP (${remaining}s)`;
+        } else {
+          btn.disabled = false;
+          btn.textContent = `Resend OTP (${OTP_MAX_RESENDS - rate.count} left)`;
+          if (otpTimerId) {
+            clearInterval(otpTimerId);
+            otpTimerId = null;
+          }
+        }
+      };
+
+      tick();
+      otpTimerId = setInterval(tick, 1000);
+    }
     const regPhoneInput = document.getElementById('reg-phone');
     const regSmsNotice = document.getElementById('reg-sms-notice');
     const showSmsNotice = () => {
@@ -2195,6 +2250,12 @@
 
         document.getElementById('register-form').classList.add('hidden');
         document.getElementById('register-otp-verify').classList.remove('hidden');
+        const rate = getOtpRateState(pendingRegTarget);
+        setOtpRateState(pendingRegTarget, {
+          count: rate.count,
+          nextAllowedAt: Date.now() + OTP_COOLDOWN_SEC * 1000,
+        });
+        updateResendButtonTimer(pendingRegTarget);
         msg.textContent = 'A 6-digit OTP code has been sent to your email. Please enter it below.';
         msg.style.color = 'var(--emerald)';
         if (res.devOtpPreview) {
@@ -2236,6 +2297,17 @@
     document.getElementById('reg-otp-resend-btn')?.addEventListener('click', async () => {
       const msg = document.getElementById('auth-msg');
       msg.textContent = '';
+      const rate = getOtpRateState(pendingRegTarget);
+      if (rate.count >= OTP_MAX_RESENDS) {
+        msg.textContent = 'Resend limit reached (max 2 resends). Please check your spam folder.';
+        msg.style.color = 'var(--crimson)';
+        updateResendButtonTimer(pendingRegTarget);
+        return;
+      }
+      if (Date.now() < rate.nextAllowedAt) {
+        updateResendButtonTimer(pendingRegTarget);
+        return;
+      }
       try {
         const res = await window.RaktoApi.request('/auth/otp/send', {
           method: 'POST',
@@ -2244,6 +2316,11 @@
             purpose: 'register',
           }),
         });
+        setOtpRateState(pendingRegTarget, {
+          count: rate.count + 1,
+          nextAllowedAt: Date.now() + OTP_COOLDOWN_SEC * 1000,
+        });
+        updateResendButtonTimer(pendingRegTarget);
         msg.textContent = res.message || 'A new 6-digit OTP code has been sent to your email.';
         msg.style.color = 'var(--emerald)';
         if (res.devOtpPreview) {
