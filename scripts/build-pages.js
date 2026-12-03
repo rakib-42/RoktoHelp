@@ -19,7 +19,8 @@ if (fs.existsSync(leafletSrc)) {
   console.warn('[build-pages] Warning: node_modules/leaflet/dist not found');
 }
 
-const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
+const rawSupabaseUrl = (process.env.SUPABASE_URL || '').trim();
+const supabaseUrl = rawSupabaseUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
 const supabaseAnonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
 
 const envContent = `// Generated at build time by scripts/build-pages.js (public keys only)
