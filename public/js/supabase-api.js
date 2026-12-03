@@ -332,11 +332,19 @@ window.RaktoSupabaseApi = (() => {
     }
 
     if (pathname === '/auth/register' && method === 'POST') {
-      const email = String(body.email || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
       const name = String(body.name || 'Donor').trim();
       const phone = String(body.phone || '').trim();
-      const data = await window.RaktoSupabase.signUp({ email, password, name, phone });
+      const data = await window.RaktoSupabase.signUp({
+        email,
+        password,
+        name,
+        phone,
+        preferredLanguage: body.preferredLanguage || 'en',
+        showPhone: body.showPhone !== false,
+        donorProfile: body.donorProfile || null,
+      });
       const token = data?.session?.access_token || '';
       if (token) {
         window.RaktoApi.setAuthToken(token);
@@ -353,10 +361,13 @@ window.RaktoSupabaseApi = (() => {
       }
       return {
         token,
+        otpRequired: !data?.session,
+        otpSentTo: 'email',
+        targetMasked: email,
         requiresEmailVerification: !data?.session,
         message: data?.session
           ? 'Registration complete!'
-          : 'Verification email sent via Resend. Please check your inbox and verify before signing in.',
+          : 'A 6-digit OTP code has been sent to your email. Enter it below to activate your account.',
         user: data?.session ? await getCurrentAppUser() : null,
       };
     }
@@ -367,12 +378,39 @@ window.RaktoSupabaseApi = (() => {
     }
 
     if (pathname === '/auth/otp/send' && method === 'POST') {
-      return { sent: true, message: 'Please use the verification link sent to your email.' };
+      const target = String(body.target || '').trim().toLowerCase();
+      if (target && body.purpose === 'register') {
+        await window.RaktoSupabase.resendEmailOtp(target);
+        return { sent: true, targetMasked: target, message: 'A new 6-digit OTP has been sent to your email.' };
+      }
+      return { sent: true, message: 'Please enter the 6-digit OTP sent to your email.' };
     }
 
     if (pathname === '/auth/otp/verify' && method === 'POST') {
+      const target = String(body.target || '').trim().toLowerCase();
+      const code = String(body.code || '').trim();
+      if (!target || !code) {
+        const err = new Error('Email and 6-digit OTP code are required.');
+        err.status = 400;
+        throw err;
+      }
+      const data = await window.RaktoSupabase.verifyEmailOtp({
+        email: target,
+        token: code,
+        type: body.purpose === 'guest_request' ? 'email' : 'signup',
+      });
+      const token = data?.session?.access_token || '';
+      if (token) {
+        window.RaktoApi.setAuthToken(token);
+        if (body.donorProfile) {
+          await request('/me/profile', {
+            method: 'PATCH',
+            body: JSON.stringify({ donorProfile: body.donorProfile }),
+          }).catch(() => null);
+        }
+      }
       const user = await getCurrentAppUser();
-      return { verified: Boolean(user?.email_verified), user };
+      return { verified: true, token, user };
     }
 
     // 4. Donor Search

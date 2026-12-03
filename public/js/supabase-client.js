@@ -32,21 +32,50 @@ window.RaktoSupabase = (() => {
     return client;
   }
 
-  async function signUp({ email, password, name, phone, preferredLanguage = 'en', showPhone = true }) {
+  async function signUp({ email, password, name, phone, preferredLanguage = 'en', showPhone = true, donorProfile = null }) {
     const sb = getClient();
     if (!sb) throw new Error('Supabase is not configured.');
+    const dp = donorProfile || {};
     const { data, error } = await sb.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: window.location.origin,
         data: {
           name,
-          phone,
+          phone: phone || '',
           preferred_language: preferredLanguage,
           show_phone: Boolean(showPhone),
+          blood_group: dp.bloodGroup || 'O+',
+          gender: dp.gender || 'male',
+          area_id: dp.areaId || null,
+          manual_location: dp.manualLocation || null,
+          date_of_birth: dp.dateOfBirth || '1998-01-01',
+          health_declared: Boolean(dp.healthDeclared),
         },
       },
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async function verifyEmailOtp({ email, token, type = 'signup' }) {
+    const sb = getClient();
+    if (!sb) throw new Error('Supabase is not configured.');
+    const { data, error } = await sb.auth.verifyOtp({
+      email: String(email || '').trim().toLowerCase(),
+      token: String(token || '').trim(),
+      type,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async function resendEmailOtp(email) {
+    const sb = getClient();
+    if (!sb) throw new Error('Supabase is not configured.');
+    const { data, error } = await sb.auth.resend({
+      type: 'signup',
+      email: String(email || '').trim().toLowerCase(),
     });
     if (error) throw error;
     return data;
@@ -195,6 +224,8 @@ window.RaktoSupabase = (() => {
     isSupabaseMode,
     getClient,
     signUp,
+    verifyEmailOtp,
+    resendEmailOtp,
     signIn,
     sendPasswordReset,
     updatePassword,

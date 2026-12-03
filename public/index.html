@@ -1112,10 +1112,13 @@
       </form>
 
       <div id="register-otp-verify" class="form-stack hidden">
-        <p class="muted-note">Enter the 6-digit OTP sent to your <strong>email address</strong> to verify your account.</p>
+        <p class="muted-note">Enter the 6-digit OTP code sent to your <strong>email address</strong> to verify your account.</p>
         <div id="reg-otp-preview" class="dev-otp-note hidden"></div>
-        <input type="text" id="reg-otp-code" placeholder="6-digit Email OTP" />
-        <button id="reg-otp-confirm-btn" class="btn btn-emerald btn-block" type="button">Verify Email OTP &amp; Activate</button>
+        <input type="text" id="reg-otp-code" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit Email OTP" autocomplete="one-time-code" />
+        <div class="form-row-2">
+          <button id="reg-otp-confirm-btn" class="btn btn-emerald" type="button">Verify OTP &amp; Activate</button>
+          <button id="reg-otp-resend-btn" class="btn btn-outline" type="button">Resend OTP</button>
+        </div>
       </div>
 
       <div id="auth-msg" class="feedback-msg"></div>

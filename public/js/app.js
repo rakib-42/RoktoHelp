@@ -2128,6 +2128,7 @@
     });
 
     let pendingRegTarget = '';
+    let pendingRegDonorProfile = null;
     const regPhoneInput = document.getElementById('reg-phone');
     const regSmsNotice = document.getElementById('reg-sms-notice');
     const showSmsNotice = () => {
@@ -2167,36 +2168,35 @@
           areaId: selectedAreaId || undefined,
           manualLocation: manualLocation || undefined,
         };
-
-        if (window.RaktoSupabase?.isSupabaseMode()) {
-          await window.RaktoSupabase.signUp({
-            email: email.trim().toLowerCase(),
-            password: document.getElementById('reg-password').value,
-            name: document.getElementById('reg-name').value.trim(),
-            phone: phone.trim(),
-            preferredLanguage: state.lang || 'en',
-            showPhone: !hideContact,
-          });
-          msg.textContent = 'Account created! Please check your email and click the verification link (sent via Resend) to activate your account.';
-          msg.style.color = 'var(--emerald)';
-          document.getElementById('register-form').classList.add('hidden');
-          return;
-        }
+        pendingRegDonorProfile = donorProfile;
 
         const res = await window.RaktoApi.request('/auth/register', {
           method: 'POST',
           body: JSON.stringify({
-            name: document.getElementById('reg-name').value,
-            email,
-            phone,
+            name: document.getElementById('reg-name').value.trim(),
+            email: pendingRegTarget,
+            phone: phone.trim(),
             password: document.getElementById('reg-password').value,
             role: 'donor',
+            preferredLanguage: state.lang || 'en',
             showPhone: !hideContact,
             donorProfile,
           }),
         });
+
+        if (res.token && res.user && !res.otpRequired && !res.requiresEmailVerification) {
+          window.RaktoApi.setAuthToken(res.token);
+          state.user = res.user;
+          updateAuthUi();
+          modal.classList.add('hidden');
+          await Promise.all([runDonorSearch(), loadDonorHub()]);
+          return;
+        }
+
         document.getElementById('register-form').classList.add('hidden');
         document.getElementById('register-otp-verify').classList.remove('hidden');
+        msg.textContent = 'A 6-digit OTP code has been sent to your email. Please enter it below.';
+        msg.style.color = 'var(--emerald)';
         if (res.devOtpPreview) {
           const p = document.getElementById('reg-otp-preview');
           p.textContent = `Dev Email OTP preview: ${res.devOtpPreview}`;
@@ -2210,20 +2210,47 @@
 
     document.getElementById('reg-otp-confirm-btn').addEventListener('click', async () => {
       const msg = document.getElementById('auth-msg');
+      msg.textContent = '';
       try {
         const res = await window.RaktoApi.request('/auth/otp/verify', {
           method: 'POST',
           body: JSON.stringify({
             target: pendingRegTarget,
             purpose: 'register',
-            code: document.getElementById('reg-otp-code').value,
+            code: document.getElementById('reg-otp-code').value.trim(),
+            donorProfile: pendingRegDonorProfile,
           }),
         });
         window.RaktoApi.setAuthToken(res.token);
         state.user = res.user;
         updateAuthUi();
         modal.classList.add('hidden');
+        toast('Email verified! Welcome to RoktoHelp.', 'success');
         await Promise.all([runDonorSearch(), loadDonorHub()]);
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.style.color = 'var(--crimson)';
+      }
+    });
+
+    document.getElementById('reg-otp-resend-btn')?.addEventListener('click', async () => {
+      const msg = document.getElementById('auth-msg');
+      msg.textContent = '';
+      try {
+        const res = await window.RaktoApi.request('/auth/otp/send', {
+          method: 'POST',
+          body: JSON.stringify({
+            target: pendingRegTarget,
+            purpose: 'register',
+          }),
+        });
+        msg.textContent = res.message || 'A new 6-digit OTP code has been sent to your email.';
+        msg.style.color = 'var(--emerald)';
+        if (res.devOtpPreview) {
+          const p = document.getElementById('reg-otp-preview');
+          p.textContent = `Dev Email OTP preview: ${res.devOtpPreview}`;
+          p.classList.remove('hidden');
+        }
       } catch (err) {
         msg.textContent = err.message;
         msg.style.color = 'var(--crimson)';
