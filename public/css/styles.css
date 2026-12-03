@@ -1452,6 +1452,7 @@ input[type="range"] { accent-color: var(--vital-red); cursor: pointer; }
 }
 .podium-card {
   position: relative;
+  overflow: hidden;
   border: 2px solid var(--border);
   border-radius: 20px;
   padding: 20px 16px;
@@ -1600,7 +1601,6 @@ input[type="range"] { accent-color: var(--vital-red); cursor: pointer; }
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 .auth-tab.active { background: var(--emerald); color: var(--white); border-color: var(--emerald); }
-.demo-creds { font-size: 0.8rem; color: var(--muted); background: var(--surface-soft); padding: 10px 12px; border-radius: 12px; }
 
 .gate-terms-details { margin: 10px 0; font-size: 0.85rem; }
 .gate-terms-details summary { cursor: pointer; font-weight: 700; color: var(--emerald); }
@@ -1977,26 +1977,211 @@ input[type="range"] { accent-color: var(--vital-red); cursor: pointer; }
   gap: 10px;
 }
 
-/* Manual Location Box in Registration */
-.manual-loc-box {
-  padding: 12px;
-  border-radius: 12px;
+/* Bibhag -> Zela -> Area Location Box in Registration */
+.label-hint {
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 680px) {
+  .form-row-3 { grid-template-columns: 1fr; }
+}
+.bibhag-loc-box {
+  padding: 14px;
+  border-radius: 14px;
   border: 1px solid var(--border);
   background: rgba(20, 89, 77, 0.04);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.manual-loc-tabs {
+.bibhag-loc-head {
   display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--emerald);
+}
+.sms-notice-pill {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: #b45309;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+[data-theme="dark"] .sms-notice-pill {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+/* Leaderboard Transparent Blood Logo & Aesthetic Polish */
+.lb-blood-watermark {
+  position: absolute;
+  right: 12px;
+  bottom: -10px;
+  width: 68px;
+  height: 84px;
+  color: var(--crimson, #e11d48);
+  pointer-events: none;
+  z-index: 0;
+  transform: rotate(-8deg);
+}
+.podium-card .lb-blood-watermark {
+  right: 8px;
+  top: 8px;
+  bottom: auto;
+  width: 74px;
+  height: 90px;
+  transform: rotate(10deg);
+}
+.podium-card > *:not(.lb-blood-watermark),
+.lb-user-row > *:not(.lb-blood-watermark) {
+  position: relative;
+  z-index: 1;
+}
+.podium-blood-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0;
+}
+.podium-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   flex-wrap: wrap;
 }
-.manual-loc-tabs .pill-btn.active {
-  background: var(--emerald, #14594D);
-  color: #fff;
-  border-color: var(--emerald, #14594D);
+.podium-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
+.lb-user-row {
+  position: relative;
+  overflow: hidden;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface, var(--bg));
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.lb-user-row:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(225, 29, 72, 0.09);
+  border-color: rgba(225, 29, 72, 0.28);
+}
+.lb-row-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.lb-rank-badge {
+  min-width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+  background: var(--surface-soft);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.lb-rank-1 { background: rgba(245, 158, 11, 0.16); color: #d97706; border-color: rgba(245, 158, 11, 0.45); }
+.lb-rank-2 { background: rgba(59, 130, 246, 0.14); color: #2563eb; border-color: rgba(59, 130, 246, 0.4); }
+.lb-rank-3 { background: rgba(234, 88, 12, 0.14); color: #ea580c; border-color: rgba(234, 88, 12, 0.4); }
+.lb-blood-drop-chip {
+  position: relative;
+  width: 38px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--crimson, #e11d48);
+  padding-top: 6px;
+}
+.lb-chip-drop-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lb-blood-drop-chip span {
+  position: relative;
+  z-index: 1;
+}
+.lb-user-info { min-width: 0; }
+.lb-user-name {
+  display: block;
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+.lb-user-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+.lb-user-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lb-row-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Floating Toast Notifications */
+.toast-container {
+  position: fixed;
+  top: 76px;
+  right: 18px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+  pointer-events: none;
+}
+.toast-item {
+  pointer-events: auto;
+  padding: 11px 15px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.toast-item.show { opacity: 1; transform: translateY(0); }
+.toast-item.toast-success { border-color: rgba(16, 185, 129, 0.5); background: #ecfdf5; color: #065f46; }
+.toast-item.toast-error { border-color: rgba(225, 29, 72, 0.5); background: #fff1f2; color: #9f1239; }
+.toast-item.toast-info { border-color: rgba(59, 130, 246, 0.45); background: #eff6ff; color: #1e40af; }
 
 /* ==========================================================================
    Live Broadcast Ambulance, Hospital & Marquee Upgrades

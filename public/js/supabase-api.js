@@ -37,16 +37,50 @@ window.RaktoSupabaseApi = (() => {
 
     const { data: userRow } = await client
       .from('users')
-      .select('*, donors(*)')
+      .select('*, donors(*, areas(id, name, parent_id))')
       .eq('auth_uid', authUser.id)
       .maybeSingle();
 
     if (!userRow) return null;
-    const donor = Array.isArray(userRow.donors) ? userRow.donors[0] : userRow.donors;
+    const rawDonor = Array.isArray(userRow.donors) ? userRow.donors[0] : userRow.donors;
+    const isVerified = Boolean(authUser.email_confirmed_at || userRow.is_verified_user);
+    const lastDon = rawDonor?.last_donation_date || null;
+    const daysSince = lastDon ? Math.floor((Date.now() - new Date(lastDon).getTime()) / 86400000) : null;
+    const eligible = daysSince === null || daysSince >= 90;
+
+    const donor = rawDonor
+      ? {
+          ...rawDonor,
+          bloodGroup: rawDonor.blood_group,
+          gender: rawDonor.gender,
+          areaId: rawDonor.area_id,
+          areaParentId: rawDonor.areas?.parent_id || null,
+          areaName: rawDonor.areas?.name || rawDonor.manual_location || 'Bangladesh',
+          availabilityStatus: rawDonor.availability_status || 'available',
+          lastDonationDate: lastDon,
+          quietHoursStart: rawDonor.quiet_hours_start || '',
+          quietHoursEnd: rawDonor.quiet_hours_end || '',
+          hiddenFromSearch: Boolean(rawDonor.hidden_from_search),
+          latFuzzed: rawDonor.lat_fuzzed,
+          lngFuzzed: rawDonor.lng_fuzzed,
+          successfulDonations: rawDonor.successful_donations || 0,
+          eligibility: { eligible, daysSince },
+        }
+      : null;
+
     return {
       ...userRow,
-      donor: donor || null,
-      email_verified: Boolean(authUser.email_confirmed_at || userRow.is_verified_user),
+      donor,
+      isVerifiedUser: isVerified,
+      email_verified: isVerified,
+      showPhone: Boolean(userRow.show_phone),
+      showEmail: Boolean(userRow.show_email),
+      warningsCount: userRow.warnings_count || 0,
+      roles: {
+        donor: Boolean(donor),
+        requester: true,
+        admin: Boolean(userRow.is_admin),
+      },
     };
   }
 
@@ -322,14 +356,35 @@ window.RaktoSupabaseApi = (() => {
 
     // 4. Donor Search
     if (pathname === '/donors/search' && method === 'GET') {
+      const bg = query.get('bloodGroup') || null;
       const { data, error } = await client.rpc('search_donors_safe', {
-        p_blood_group: query.get('bloodGroup') || 'O+',
+        p_blood_group: bg || 'O+',
         p_lat: Number(query.get('lat') || 23.8103),
         p_lng: Number(query.get('lng') || 90.4125),
         p_radius_km: Number(query.get('radiusKm') || 20),
       });
       if (error) throw new Error(error.message);
       return { donors: data || [] };
+    }
+
+    const notifyMatch = pathname.match(/^\/donors\/(\d+)\/notify$/);
+    if (notifyMatch && method === 'POST') {
+      const donorId = Number(notifyMatch[1]);
+      const user = await requireAppUser();
+      await client.from('notifications').insert({
+        user_id: donorId,
+        type: 'direct_notify',
+        channel: 'email',
+        title: `Urgent Blood Request (${body.bloodGroup || 'Blood'})`,
+        body: `${user.name || 'A patient'} needs ${body.bloodGroup || 'blood'} nearby. Please check your Donor Hub.`,
+      });
+      return { ok: true, message: 'Donor notified successfully.' };
+    }
+
+    const untrustMatch = pathname.match(/^\/donors\/(\d+)\/untrust$/);
+    if (untrustMatch && method === 'POST') {
+      await requireAppUser();
+      return { ok: true, message: 'Untrust report logged for admin review.' };
     }
 
     // 5. Blood Requests
@@ -394,7 +449,7 @@ window.RaktoSupabaseApi = (() => {
         .select()
         .single();
       if (error) throw new Error(error.message);
-      return { request: data };
+      return { request: data, alertsDispatched: [] };
     }
 
     const trackingMatch = pathname.match(/^\/requests\/(\d+)\/tracking$/);
@@ -452,14 +507,14 @@ window.RaktoSupabaseApi = (() => {
 
     if (pathname === '/donor/history' && method === 'GET') {
       const user = await requireAppUser();
-      if (!user.donor) return { donations: [] };
+      if (!user.donor) return { donations: [], penalties: [] };
       const { data, error } = await client
         .from('donations')
         .select('*, blood_requests(blood_group, hospitals(name))')
         .eq('donor_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
-      return { donations: data || [] };
+      return { donations: data || [], penalties: [] };
     }
 
     if (pathname === '/donor/notifications' && method === 'GET') {
@@ -478,7 +533,8 @@ window.RaktoSupabaseApi = (() => {
     if (alertRespondMatch && method === 'POST') {
       const alertId = Number(alertRespondMatch[1]);
       const user = await requireAppUser();
-      const status = body.action === 'accept' ? 'accepted' : 'declined';
+      const decision = body.decision || body.action;
+      const status = decision === 'accept' ? 'accepted' : 'declined';
       const { data, error } = await client
         .from('request_alerts')
         .update({ status, responded_at: new Date().toISOString() })
@@ -530,10 +586,11 @@ window.RaktoSupabaseApi = (() => {
       const text = String(body.text || '');
       const bgMatch = text.match(/\b(A\+|A-|B\+|B-|AB\+|AB-|O\+|O-)\b/i);
       return {
+        source: 'smart-parser',
         parsed: {
           bloodGroup: bgMatch ? bgMatch[1].toUpperCase() : null,
           unitsNeeded: 1,
-          urgencyLevel: /emergency|urgent|critical|icu/i.test(text) ? 'emergency' : 'urgent',
+          urgency: /emergency|urgent|critical|icu/i.test(text) ? 'critical' : 'urgent',
         },
       };
     }

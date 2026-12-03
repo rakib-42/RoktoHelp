@@ -96,6 +96,20 @@
       .replace(/"/g, '&quot;');
   }
 
+  function toast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = `toast-item toast-${type}`;
+    el.textContent = String(message || '');
+    container.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    setTimeout(() => {
+      el.classList.remove('show');
+      setTimeout(() => el.remove(), 260);
+    }, 3800);
+  }
+
   function applyLanguage(lang) {
     state.lang = lang;
     const dict = window.ROKTOHELP_I18N[lang] || window.ROKTOHELP_I18N.en;
@@ -393,6 +407,42 @@
     updateChildren();
   }
 
+  function populateBibhagZilaArea(bibhagEl, zilaEl, areaEl) {
+    if (!bibhagEl || !zilaEl || !areaEl) return;
+    const divisions = state.areas.filter((a) => a.level === 'division');
+    bibhagEl.innerHTML = '';
+    divisions.forEach((d) => {
+      bibhagEl.add(new Option(`${d.name}${d.name_bn ? ` (${d.name_bn})` : ''}`, d.id));
+    });
+
+    const updateAreas = () => {
+      const zId = Number(zilaEl.value);
+      const children = zId ? state.areas.filter((a) => Number(a.parent_id) === zId) : [];
+      const list = children.length ? children : (zId ? [state.areas.find((a) => a.id === zId)].filter(Boolean) : []);
+      areaEl.innerHTML = '';
+      list.forEach((c) => {
+        areaEl.add(new Option(`${c.name}${c.name_bn ? ` (${c.name_bn})` : ''}`, c.id));
+      });
+    };
+
+    const updateZilas = () => {
+      const divId = Number(bibhagEl.value);
+      const districts = divId
+        ? state.areas.filter((a) => a.level === 'district' && Number(a.parent_id) === divId)
+        : state.areas.filter((a) => a.level === 'district');
+      const list = districts.length ? districts : state.areas.filter((a) => a.level === 'district');
+      zilaEl.innerHTML = '';
+      list.forEach((z) => {
+        zilaEl.add(new Option(`${z.name}${z.name_bn ? ` (${z.name_bn})` : ''}`, z.id));
+      });
+      updateAreas();
+    };
+
+    bibhagEl.onchange = updateZilas;
+    zilaEl.onchange = updateAreas;
+    updateZilas();
+  }
+
   function populateReferenceSelects() {
     const searchHosp = document.getElementById('search-hospital');
     const reqHosp = document.getElementById('req-hospital');
@@ -414,7 +464,11 @@
     if (typeof syncReqHospitalDisplay === 'function') syncReqHospitalDisplay();
 
     populateZilaAndUpazila(document.getElementById('search-zila'), document.getElementById('search-upazila'), true);
-    populateZilaAndUpazila(document.getElementById('reg-zila'), document.getElementById('reg-area'), false);
+    populateBibhagZilaArea(
+      document.getElementById('reg-bibhag'),
+      document.getElementById('reg-zila'),
+      document.getElementById('reg-area')
+    );
     populateZilaAndUpazila(document.getElementById('dp-zila'), document.getElementById('dp-upazila'), false);
   }
 
@@ -977,9 +1031,9 @@
             }),
           });
           b.textContent = '✓ Notified';
-          alert(res.message);
+          toast(res.message || 'Donor notified!', 'success');
         } catch (err) {
-          alert(err.message);
+          toast(err.message, 'error');
           b.disabled = false;
         }
       });
@@ -994,10 +1048,10 @@
             method: 'POST',
             body: JSON.stringify({ reason: 'Did not show up after promising to donate' }),
           });
-          alert(res.message);
+          toast(res.message || 'Untrust report recorded.', 'info');
           await runDonorSearch();
         } catch (err) {
-          alert(err.message);
+          toast(err.message, 'error');
         }
       });
     });
@@ -1013,9 +1067,26 @@
       return;
     }
 
+    const bloodWatermarkSvg = (bg) => `
+      <svg class="lb-blood-watermark" viewBox="0 0 80 100" aria-hidden="true">
+        <path d="M40 4 C40 4 8 42 8 64 C8 82 22 96 40 96 C58 96 72 82 72 64 C72 42 40 4 40 4 Z" fill="currentColor" opacity="0.10" stroke="currentColor" stroke-width="2" stroke-opacity="0.22"/>
+        <text x="40" y="68" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor" opacity="0.28">${esc(bg)}</text>
+      </svg>`;
+
+    const transparentBloodChip = (bg) => `
+      <span class="lb-blood-drop-chip" title="Blood Group ${esc(bg)}">
+        <svg class="lb-chip-drop-svg" viewBox="0 0 24 28" aria-hidden="true">
+          <path d="M12 1.5C12 1.5 3.5 11.2 3.5 17a8.5 8.5 0 0 0 17 0c0-5.8-8.5-15.5-8.5-15.5Z" fill="rgba(225,29,72,0.14)" stroke="rgba(225,29,72,0.55)" stroke-width="1.6"/>
+        </svg>
+        <span>${esc(bg)}</span>
+      </span>`;
+
     const medalColors = ['#F59E0B', '#3B82F6', '#EA580C'];
     const rankLabels = ['#1 Champion', '#2 Silver Hero', '#3 Bronze Hero'];
     const trophySvg = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`;
+    const pinSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+    const heartDropSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>`;
+
     const top3 = leaderboard.slice(0, 3);
     const podiumOrder = top3.length === 3 ? [top3[1], top3[0], top3[2]] : top3;
     podiumEl.innerHTML = podiumOrder
@@ -1023,13 +1094,14 @@
         const pos = top3.indexOf(d);
         return `
       <div class="podium-card podium-${pos + 1} animate-float-in">
+        ${bloodWatermarkSvg(d.bloodGroup)}
         <span class="podium-rank-pill">${rankLabels[pos]}</span>
         <div class="podium-medal" style="color:${medalColors[pos]}">${trophySvg}</div>
         <h3>${esc(d.donorRef)}</h3>
-        <div class="blood-badge" style="margin:8px auto;">${esc(d.bloodGroup)}</div>
-        <p class="muted-note">${esc(d.areaName)} &bull; ${d.isVerifiedUser ? 'Verified' : 'Unverified'}</p>
-        <div class="podium-stat-pill">${d.successfulDonations} Confirmed Donations</div>
-        <div class="muted-note" style="margin-top:6px;">Rank Score: ${d.rankScore}</div>
+        <div class="podium-blood-wrap">${transparentBloodChip(d.bloodGroup)}</div>
+        <p class="muted-note podium-meta">${pinSvg} ${esc(d.areaName)} &bull; ${d.isVerifiedUser ? `${ICONS.check} Verified` : 'Unverified'}</p>
+        <div class="podium-stat-pill">${heartDropSvg} ${d.successfulDonations} Confirmed Donations</div>
+        <div class="muted-note" style="margin-top:6px;">Hero Score: <strong>${d.rankScore}</strong></div>
       </div>`;
       })
       .join('');
@@ -1037,12 +1109,24 @@
     listEl.innerHTML = leaderboard
       .map(
         (d) => `
-      <div class="item-row ${d.rank <= 3 ? 'lb-row-top' : ''}">
-        <div>
-          <strong>#${d.rank} &bull; ${esc(d.donorRef)} (${esc(d.bloodGroup)})</strong>
-          <div class="muted-note">${esc(d.areaName)} &bull; ${d.successfulDonations} donations &bull; Score ${d.rankScore} ${d.warningsCount ? `&bull; ${ICONS.warn} ${d.warningsCount}/2 warnings` : ''}</div>
+      <div class="item-row lb-user-row ${d.rank <= 3 ? 'lb-row-top' : ''}">
+        ${bloodWatermarkSvg(d.bloodGroup)}
+        <div class="lb-row-left">
+          <span class="lb-rank-badge ${d.rank <= 3 ? `lb-rank-${d.rank}` : ''}">#${d.rank}</span>
+          ${transparentBloodChip(d.bloodGroup)}
+          <div class="lb-user-info">
+            <strong class="lb-user-name">${esc(d.donorRef)}</strong>
+            <div class="muted-note lb-user-meta">
+              <span>${pinSvg} ${esc(d.areaName)}</span>
+              <span>&bull;</span>
+              <span>${heartDropSvg} ${d.successfulDonations} donations</span>
+              <span>&bull;</span>
+              <span>Score ${d.rankScore}</span>
+              ${d.warningsCount ? `<span>&bull; ${ICONS.warn} ${d.warningsCount}/2 warnings</span>` : ''}
+            </div>
+          </div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="lb-row-actions">
           ${d.girlsPrivacyShield ? `<span class="tag tag-green">${ICONS.shield} Girls Privacy</span>` : ''}
           ${d.isVerifiedUser ? `<span class="tag tag-green">${ICONS.check} Verified</span>` : ''}
           ${state.user ? `<button class="btn btn-outline btn-sm" data-lb-untrust="${d.donorId}">Untrust</button>` : ''}
@@ -1060,10 +1144,10 @@
             method: 'POST',
             body: JSON.stringify({ reason: 'Did not show up after promising to donate' }),
           });
-          alert(res.message);
+          toast(res.message || 'Untrust report recorded.', 'info');
           loadLeaderboard();
         } catch (err) {
-          alert(err.message);
+          toast(err.message, 'error');
         }
       });
     });
@@ -2008,36 +2092,18 @@
       const msg = document.getElementById('auth-msg');
       msg.textContent = '';
       try {
-        if (window.RaktoSupabase?.isSupabaseMode()) {
-          const sbData = await window.RaktoSupabase.signIn({
-            email: document.getElementById('login-identifier').value.trim(),
-            password: document.getElementById('login-password').value,
-          });
-          window.RaktoApi.setAuthToken(sbData.session?.access_token || '');
-          const sb = window.RaktoSupabase.getClient();
-          const { data: appUser } = await sb
-            .from('users')
-            .select('*, donors(*)')
-            .eq('auth_uid', sbData.user.id)
-            .single();
-          state.user = appUser || { id: sbData.user.id, email: sbData.user.email, name: sbData.user.user_metadata?.name || 'User' };
-          if (state.user?.id) {
-            window.RaktoSupabase.subscribeToNotifications(state.user.id, () => loadDonorHub());
-          }
-          updateAuthUi();
-          modal.classList.add('hidden');
-          await Promise.all([runDonorSearch(), loadDonorHub()]);
-          return;
-        }
         const res = await window.RaktoApi.request('/auth/login', {
           method: 'POST',
           body: JSON.stringify({
-            identifier: document.getElementById('login-identifier').value,
+            identifier: document.getElementById('login-identifier').value.trim(),
             password: document.getElementById('login-password').value,
           }),
         });
         window.RaktoApi.setAuthToken(res.token);
         state.user = res.user;
+        if (window.RaktoSupabase?.isSupabaseMode() && state.user?.id) {
+          window.RaktoSupabase.subscribeToNotifications(state.user.id, () => loadDonorHub());
+        }
         updateAuthUi();
         modal.classList.add('hidden');
         await Promise.all([runDonorSearch(), loadDonorHub()]);
@@ -2048,26 +2114,21 @@
     });
 
     let pendingRegTarget = '';
-    let regLocationMode = 'manual';
-    document.querySelectorAll('[data-reg-loc-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        regLocationMode = btn.getAttribute('data-reg-loc-mode');
-        document.querySelectorAll('[data-reg-loc-mode]').forEach((b) => b.classList.toggle('active', b === btn));
-        document.getElementById('reg-loc-manual-panel')?.classList.toggle('hidden', regLocationMode !== 'manual');
-        document.getElementById('reg-loc-list-panel')?.classList.toggle('hidden', regLocationMode !== 'list');
-        const manualInput = document.getElementById('reg-manual-location');
-        if (manualInput) manualInput.required = regLocationMode === 'manual';
-      });
-    });
-
-    document.getElementById('reg-phone-verify-btn')?.addEventListener('click', () => {
-      const msg = document.getElementById('auth-msg');
-      const notice = 'SMS server is under work, use email for now.';
-      window.alert(notice);
-      if (msg) {
-        msg.textContent = notice;
-        msg.style.color = 'var(--amber)';
+    const regPhoneInput = document.getElementById('reg-phone');
+    const regSmsNotice = document.getElementById('reg-sms-notice');
+    const showSmsNotice = () => {
+      regSmsNotice?.classList.remove('hidden');
+    };
+    regPhoneInput?.addEventListener('input', () => {
+      if (regPhoneInput.value.trim().length > 0) {
+        showSmsNotice();
+      } else {
+        regSmsNotice?.classList.add('hidden');
       }
+    });
+    document.getElementById('reg-phone-verify-btn')?.addEventListener('click', () => {
+      showSmsNotice();
+      toast('SMS verification is under work and will be updated soon. Email verification is active.', 'info');
     });
 
     document.getElementById('register-form').addEventListener('submit', async (e) => {
@@ -2079,27 +2140,19 @@
         const phone = document.getElementById('reg-phone').value;
         const hideContact = Boolean(document.getElementById('reg-hide-contact')?.checked);
         if (!email.trim()) {
-          throw new Error('Email is required for verification.');
+          throw new Error('Email is mandatory for verification.');
         }
         pendingRegTarget = email.trim().toLowerCase();
-        const manualLocation = regLocationMode === 'manual' ? document.getElementById('reg-manual-location')?.value.trim() : '';
-        const manualLat = regLocationMode === 'manual' ? document.getElementById('reg-manual-lat')?.value : '';
-        const manualLng = regLocationMode === 'manual' ? document.getElementById('reg-manual-lng')?.value : '';
+        const manualLocation = document.getElementById('reg-manual-location')?.value.trim() || '';
+        const selectedAreaId = Number(document.getElementById('reg-area')?.value || document.getElementById('reg-zila')?.value || 0);
         const donorProfile = {
           bloodGroup: document.getElementById('reg-bg').value,
           gender: document.getElementById('reg-gender').value,
           dateOfBirth: document.getElementById('reg-dob').value,
           healthDeclared: document.getElementById('reg-health').checked,
+          areaId: selectedAreaId || undefined,
+          manualLocation: manualLocation || undefined,
         };
-        if (regLocationMode === 'manual') {
-          donorProfile.manualLocation = manualLocation;
-          if (manualLat && manualLng) {
-            donorProfile.lat = Number(manualLat);
-            donorProfile.lng = Number(manualLng);
-          }
-        } else {
-          donorProfile.areaId = Number(document.getElementById('reg-area').value);
-        }
 
         if (window.RaktoSupabase?.isSupabaseMode()) {
           await window.RaktoSupabase.signUp({

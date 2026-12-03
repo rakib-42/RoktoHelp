@@ -43,7 +43,7 @@ function buildOtpEmailContent({ code, purpose }) {
     <div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;color:#0f172a;">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
         <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#e11d48;"></span>
-        <strong style="font-size:18px;letter-spacing:-0.02em;">Rakto<span style="color:#e11d48;">Link</span></strong>
+        <strong style="font-size:18px;letter-spacing:-0.02em;">Rokto<span style="color:#e11d48;">Help</span></strong>
       </div>
       <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#0b6e5c;text-transform:uppercase;letter-spacing:0.06em;">${purposeLabel}</p>
       <h2 style="margin:0 0 12px;font-size:20px;">Verify your email address</h2>

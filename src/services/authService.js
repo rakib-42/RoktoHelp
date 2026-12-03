@@ -150,14 +150,14 @@ function registerUser(db, { name, email, phone, password, role = 'donor', donorP
     throw err;
   }
   const cleanEmail = email ? String(email).trim().toLowerCase() : null;
-  const cleanPhone = phone ? String(phone).trim() : null;
-  if (!cleanEmail || !cleanEmail.includes('@')) {
+  const cleanPhone = phone && String(phone).trim() ? String(phone).trim() : null;
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     const err = new Error('A valid email address is mandatory for registration and OTP verification.');
     err.status = 400;
     throw err;
   }
-  if (!cleanPhone || cleanPhone.length < 10) {
-    const err = new Error('A valid phone number is mandatory for registration.');
+  if (cleanPhone && cleanPhone.length < 10) {
+    const err = new Error('If provided, phone number must be at least 10 characters.');
     err.status = 400;
     throw err;
   }
@@ -168,11 +168,11 @@ function registerUser(db, { name, email, phone, password, role = 'donor', donorP
   }
 
   const emailHash = hmacHash(cleanEmail);
-  const phoneHash = hmacHash(cleanPhone);
+  const phoneHash = cleanPhone ? hmacHash(cleanPhone) : null;
 
-  const existing = db
-    .prepare('SELECT id FROM users WHERE email_hash = ? OR phone_hash = ?')
-    .get(emailHash, phoneHash);
+  const existing = phoneHash
+    ? db.prepare('SELECT id FROM users WHERE email_hash = ? OR phone_hash = ?').get(emailHash, phoneHash)
+    : db.prepare('SELECT id FROM users WHERE email_hash = ?').get(emailHash);
   if (existing) {
     const err = new Error('An account with that email or phone number already exists.');
     err.status = 409;

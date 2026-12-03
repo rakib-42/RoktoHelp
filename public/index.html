@@ -116,7 +116,7 @@
           </svg>
         </span>
         <span class="brand-text">
-          <strong>Rakto<span class="brand-accent">Link</span></strong>
+          <strong>Rokto<span class="brand-accent">Help</span></strong>
           <small data-i18n="brandTag">Blood Donation Network</small>
         </span>
       </a>
@@ -487,7 +487,7 @@
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             </div>
             <h3>Sign In Required to Find &amp; Notify Donors</h3>
-            <p class="muted-note">To protect donor privacy and prevent spam, please sign in or register with your verified email, phone, and NID to view nearby donors and send Email/SMS alerts.</p>
+            <p class="muted-note">To protect donor privacy and prevent spam, please sign in or register with your verified email to view nearby donors and send emergency alerts.</p>
             <button id="search-signin-btn" class="btn btn-emerald" type="button">Sign In / Register to Find Blood</button>
           </div>
 
@@ -1038,44 +1038,53 @@
       <form id="register-form" class="form-stack hidden">
         <div class="field">
           <label for="reg-name">Full Name *</label>
-          <input type="text" id="reg-name" placeholder="Your full legal name" required />
+          <input type="text" id="reg-name" placeholder="Your full name" required />
         </div>
+
         <div class="form-row-2">
-          <div class="field"><label for="reg-email">Email * (Verification sent here)</label><input type="email" id="reg-email" placeholder="you@example.com" required /></div>
           <div class="field">
-            <label for="reg-phone">Phone Number * (Public unless hidden below)</label>
+            <label for="reg-email">Email Address * <span class="label-hint">(Required for verification)</span></label>
+            <input type="email" id="reg-email" placeholder="you@example.com" required />
+          </div>
+          <div class="field">
+            <label for="reg-phone">Phone Number <span class="label-hint">(Optional)</span></label>
             <div class="inline-verify-row">
-              <input type="tel" id="reg-phone" placeholder="+88017XXXXXXXX" required />
+              <input type="tel" id="reg-phone" placeholder="+88017XXXXXXXX" />
               <button id="reg-phone-verify-btn" class="btn btn-outline btn-sm" type="button">Verify</button>
             </div>
           </div>
         </div>
-        <div class="manual-loc-box">
-          <div class="manual-loc-tabs">
-            <button type="button" class="pill-btn active" data-reg-loc-mode="manual">Manual Location</button>
-            <button type="button" class="pill-btn" data-reg-loc-mode="list">Zila / Area List</button>
+
+        <div id="reg-sms-notice" class="sms-notice-pill hidden" role="status">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span>SMS verification is under work and will be updated soon. Email verification is active for your account.</span>
+        </div>
+
+        <div class="bibhag-loc-box">
+          <div class="bibhag-loc-head">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>Your Location (Bangladesh)</span>
           </div>
-          <div id="reg-loc-manual-panel" class="form-stack">
+          <div class="form-row-3">
             <div class="field">
-              <label for="reg-manual-location">Manual Area / Address *</label>
-              <input type="text" id="reg-manual-location" placeholder="e.g., Mirpur-10, Road 4, Dhaka" required />
+              <label for="reg-bibhag">Bibhag (Division) *</label>
+              <select id="reg-bibhag" required></select>
             </div>
-            <div class="form-row-2">
-              <div class="field"><label for="reg-manual-lat">Latitude (Optional)</label><input type="number" step="any" id="reg-manual-lat" placeholder="23.8069" /></div>
-              <div class="field"><label for="reg-manual-lng">Longitude (Optional)</label><input type="number" step="any" id="reg-manual-lng" placeholder="90.3687" /></div>
+            <div class="field">
+              <label for="reg-zila">Zela (District) *</label>
+              <select id="reg-zila" required></select>
+            </div>
+            <div class="field">
+              <label for="reg-area">Area / Upazila *</label>
+              <select id="reg-area" required></select>
             </div>
           </div>
-          <div id="reg-loc-list-panel" class="form-row-2 hidden">
-            <div class="field">
-              <label for="reg-zila">Zila (District)</label>
-              <select id="reg-zila"></select>
-            </div>
-            <div class="field">
-              <label for="reg-area">Upazila / Area</label>
-              <select id="reg-area"></select>
-            </div>
+          <div class="field">
+            <label for="reg-manual-location">Road / Neighborhood / Landmark <span class="label-hint">(Optional)</span></label>
+            <input type="text" id="reg-manual-location" placeholder="e.g., Mirpur-10, Road 4 or near Square Hospital" />
           </div>
         </div>
+
         <div class="form-row-2">
           <div class="field">
             <label for="reg-bg">Blood Group *</label>
@@ -1099,7 +1108,7 @@
         </div>
         <label class="toggle-chip"><input type="checkbox" id="reg-health" checked /> <span>Self-declare healthy &amp; eligible age (18–60, &ge;50 kg)</span></label>
         <label class="toggle-chip"><input type="checkbox" id="reg-hide-contact" /> <span>Hide my contact info (automatically unhides when I agree to donate)</span></label>
-        <button class="btn btn-emerald btn-block" type="submit">Create Account &amp; Send Verification</button>
+        <button class="btn btn-emerald btn-block" type="submit">Create Account &amp; Send Email Verification</button>
       </form>
 
       <div id="register-otp-verify" class="form-stack hidden">
@@ -1261,6 +1270,8 @@
       </p>
     </div>
   </footer>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script src="/lib/leaflet/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin="anonymous"></script>

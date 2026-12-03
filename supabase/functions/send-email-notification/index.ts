@@ -29,7 +29,7 @@ function buildNotificationEmail(type: string, title: string, body: string, appUr
   const html = `
     <div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;color:#0f172a;">
       <div style="margin-bottom:16px;">
-        <strong style="font-size:18px;letter-spacing:-0.02em;">Rakto<span style="color:#e11d48;">Link</span></strong>
+        <strong style="font-size:18px;letter-spacing:-0.02em;">Rokto<span style="color:#e11d48;">Help</span></strong>
       </div>
       <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:${badge.color};letter-spacing:0.06em;">${badge.label}</p>
       <h2 style="margin:0 0 12px;font-size:20px;">${escapeHtml(title)}</h2>

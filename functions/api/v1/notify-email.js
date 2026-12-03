@@ -76,7 +76,7 @@ export async function onRequestPost(context) {
 
   const html = `
     <div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;color:#0f172a;">
-      <strong style="font-size:18px;">Rakto<span style="color:#e11d48;">Link</span></strong>
+      <strong style="font-size:18px;">Rokto<span style="color:#e11d48;">Help</span></strong>
       <h2 style="margin:12px 0;font-size:20px;">${escapeHtml(body.title)}</h2>
       <p style="margin:0 0 20px;font-size:14px;color:#475569;line-height:1.6;">${escapeHtml(body.body)}</p>
       <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:10px 18px;background:#e11d48;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;font-size:14px;">Open RoktoHelp</a>
