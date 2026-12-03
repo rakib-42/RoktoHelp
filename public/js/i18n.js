@@ -1,4 +1,4 @@
-window.RAKTOLINK_I18N = {
+window.ROKTOHELP_I18N = {
   en: {
     brandTag: 'Blood Donation Network',
     navSearch: 'Find Blood & Map',
@@ -13,9 +13,9 @@ window.RAKTOLINK_I18N = {
     gateLead:
       'To protect donor privacy, prevent fake emergency requests, and map nearby hospitals across Bangladesh, please verify your location and accept our clear Terms & Medical Disclaimer.',
     gateAcceptLabel:
-      'I have read and agree to the RoktoLink Terms & Conditions (Zero Liability, 2-Warning Ban Policy), Privacy Policy, and Medical Disclaimer.',
-    gateVerifyBtn: 'Verify Current Location & Enter RoktoLink',
-    heroBadge: 'RaktoLink Live Blood Network',
+      'I have read and agree to the RoktoHelp Terms & Conditions (Zero Liability, 2-Warning Ban Policy), Privacy Policy, and Medical Disclaimer.',
+    gateVerifyBtn: 'Verify Current Location & Enter RoktoHelp',
+    heroBadge: 'RoktoHelp Live Blood Network',
     heroTitle: 'One Drop of Blood, One Heartbeat of Life',
     heroSub:
       'Request blood in seconds or register as a verified donor — we bridge urgent needs and willing hearts across Bangladesh.',
@@ -58,7 +58,7 @@ window.RAKTOLINK_I18N = {
     profileTitle: 'My Profile, Location & Privacy Settings',
     healthAdviceTitle: 'Post-Donation Health & Advice Mail',
     historyTitle: 'Donation History & Trust Warnings',
-    statsTitle: 'RaktoLink Network Pulse & Coverage',
+    statsTitle: 'RoktoHelp Network Pulse & Coverage',
     chatTitle: 'Encrypted Donor–Receiver Channel',
     termsBtn: 'Terms & Conditions',
   },

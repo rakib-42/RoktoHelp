@@ -11,7 +11,7 @@ const {
   maskPhone,
 } = require('../utils/crypto');
 const { fuzzLocation, isValidCoord } = require('../utils/geo');
-const { BLOOD_GROUPS } = require('../config/raktolink');
+const { BLOOD_GROUPS } = require('../config/roktohelp');
 const { getJwtSecret } = require('../middleware/auth');
 const { evaluateDonorEligibility } = require('./eligibilityService');
 const { logAudit } = require('./auditService');
@@ -51,7 +51,7 @@ function createOtp(db, { userId = null, target, purpose }) {
     `).run(
       userId,
       isEmail ? 'email' : 'sms',
-      `Your RaktoLink OTP code expires in 10 minutes.`
+      `Your RoktoHelp OTP code expires in 10 minutes.`
     );
   }
 

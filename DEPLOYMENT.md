@@ -1,6 +1,6 @@
-# RoktoLink — Free-Tier Production Deployment Guide
+# RoktoHelp — Free-Tier Production Deployment Guide
 
-This guide walks through deploying **RoktoLink** on a 100% free-tier production stack:
+This guide walks through deploying **RoktoHelp** on a 100% free-tier production stack:
 
 | Layer | Service | Free Tier Limits |
 |---|---|---|
@@ -20,7 +20,7 @@ This guide walks through deploying **RoktoLink** on a 100% free-tier production 
 ## Step 1: Set Up Resend (Email Verification & Notifications)
 
 1. Create a free account at [resend.com](https://resend.com).
-2. Go to **Domains** -> **Add Domain** and enter your custom domain (e.g. `roktolink.org` or `mail.roktolink.org`).
+2. Go to **Domains** -> **Add Domain** and enter your custom domain (e.g. `roktohelp.org` or `mail.roktohelp.org`).
 3. Add the **DKIM**, **SPF**, and **DMARC** DNS records provided by Resend into your **Cloudflare DNS** dashboard (set Proxy status to **DNS only** / grey cloud for `TXT` and `MX` records).
 4. Wait until Resend shows **Verified**.
 5. Go to **API Keys** -> **Create API Key** (Full access or Sending access for your domain). Save the key (`re_xxxxxxxxx`) securely — this is your `RESEND_API_KEY`.
@@ -58,7 +58,7 @@ This makes Supabase Auth send **registration verification** and **password reset
 1. In Supabase Dashboard, go to **Authentication -> SMTP Settings** (or **Project Settings -> Auth -> SMTP**).
 2. Enable **Custom SMTP** and enter:
    - **Sender email**: `noreply@yourdomain.com`
-   - **Sender name**: `RaktoLink`
+   - **Sender name**: `RoktoHelp`
    - **Host**: `smtp.resend.com`
    - **Port**: `465`
    - **Username**: `resend`
@@ -75,7 +75,7 @@ This makes Supabase Auth send **registration verification** and **password reset
 ### 2C. Deploy the Supabase Email Edge Function (Optional / Recommended)
 If you also want to invoke Resend directly from Supabase Edge Functions:
 ```bash
-supabase secrets set RESEND_API_KEY=re_xxxxxxxxx EMAIL_FROM="RaktoLink <noreply@yourdomain.com>" APP_URL="https://yourdomain.com"
+supabase secrets set RESEND_API_KEY=re_xxxxxxxxx EMAIL_FROM="RoktoHelp <noreply@yourdomain.com>" APP_URL="https://yourdomain.com"
 supabase functions deploy send-email-notification
 ```
 
@@ -85,7 +85,7 @@ supabase functions deploy send-email-notification
 
 1. Push this repository to **GitHub** (or GitLab).
 2. Log in to **Cloudflare Dashboard -> Workers & Pages -> Create -> Pages -> Connect to Git**.
-3. Select your `RoktoLink` repository and configure the build:
+3. Select your `RoktoHelp` repository and configure the build:
    - **Production branch**: `main`
    - **Build command**: `npm run build`
    - **Build output directory**: `public`
@@ -96,7 +96,7 @@ supabase functions deploy send-email-notification
    - `SUPABASE_ANON_KEY` = `your-supabase-anon-key`
    - `SUPABASE_SERVICE_ROLE_KEY` = `your-supabase-service-role-key` *(Encrypted / Secret — used ONLY by `functions/api/v1/notify-email.js`, never written to `env.js`)*
    - `RESEND_API_KEY` = `re_xxxxxxxxx` *(Encrypted / Secret)*
-   - `EMAIL_FROM` = `RaktoLink <noreply@yourdomain.com>`
+   - `EMAIL_FROM` = `RoktoHelp <noreply@yourdomain.com>`
    - `APP_URL` = `https://yourdomain.com`
 
 5. Click **Save and Deploy**.

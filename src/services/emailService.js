@@ -18,7 +18,7 @@ function parseFromAddress(rawFrom) {
   if (match) {
     return { name: match[1].replace(/^["']|["']$/g, '').trim(), email: match[2].trim() };
   }
-  return { name: 'RaktoLink', email: str || 'noreply@raktolink.org' };
+  return { name: 'RoktoHelp', email: str || 'noreply@roktohelp.org' };
 }
 
 function buildOtpEmailContent({ code, purpose }) {
@@ -29,9 +29,9 @@ function buildOtpEmailContent({ code, purpose }) {
       ? 'Emergency Blood Request Verification'
       : 'Email Verification';
 
-  const subject = `RaktoLink Verification Code: ${code}`;
+  const subject = `RoktoHelp Verification Code: ${code}`;
   const text = [
-    `RaktoLink - ${purposeLabel}`,
+    `RoktoHelp - ${purposeLabel}`,
     '',
     `Your 6-digit verification code is: ${code}`,
     'This code expires in 10 minutes.',
@@ -48,7 +48,7 @@ function buildOtpEmailContent({ code, purpose }) {
       <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#0b6e5c;text-transform:uppercase;letter-spacing:0.06em;">${purposeLabel}</p>
       <h2 style="margin:0 0 12px;font-size:20px;">Verify your email address</h2>
       <p style="margin:0 0 18px;font-size:14px;color:#475569;line-height:1.5;">
-        Enter the 6-digit verification code below to continue on RaktoLink. This code expires in <strong>10 minutes</strong>.
+        Enter the 6-digit verification code below to continue on RoktoHelp. This code expires in <strong>10 minutes</strong>.
       </p>
       <div style="background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:16px;text-align:center;margin-bottom:18px;">
         <span style="font-family:'JetBrains Mono',Consolas,monospace;font-size:28px;font-weight:800;letter-spacing:8px;color:#092f2b;">${code}</span>
@@ -114,7 +114,7 @@ async function sendOtpEmail({ to, code, purpose = 'register' }) {
   const provider = getEmailProviderStatus();
   const { subject, text, html } = buildOtpEmailContent({ code, purpose });
   const defaultFrom =
-    provider === 'resend' ? 'RaktoLink <onboarding@resend.dev>' : 'RaktoLink <noreply@raktolink.org>';
+    provider === 'resend' ? 'RoktoHelp <onboarding@resend.dev>' : 'RoktoHelp <noreply@roktohelp.org>';
   const from = process.env.EMAIL_FROM || process.env.SMTP_FROM || defaultFrom;
 
   if (provider === 'resend') {
@@ -125,7 +125,7 @@ async function sendOtpEmail({ to, code, purpose = 'register' }) {
   }
 
   if (process.env.NODE_ENV === 'production') {
-    console.warn('[RoktoLink Email] No RESEND_API_KEY or BREVO_API_KEY configured in production; OTP email not dispatched.');
+    console.warn('[RoktoHelp Email] No RESEND_API_KEY or BREVO_API_KEY configured in production; OTP email not dispatched.');
     return { sent: false, provider: 'none' };
   }
   return { sent: false, provider: 'console-dev' };

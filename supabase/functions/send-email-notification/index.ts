@@ -24,7 +24,7 @@ function buildNotificationEmail(type: string, title: string, body: string, appUr
     donor_response: { label: 'DONOR RESPONSE', color: '#0b6e5c' },
     message: { label: 'NEW SECURE MESSAGE', color: '#2563eb' },
   };
-  const badge = badgeMap[type] || { label: 'ROKTOLINK NOTIFICATION', color: '#0f172a' };
+  const badge = badgeMap[type] || { label: 'ROKTOHELP NOTIFICATION', color: '#0f172a' };
 
   const html = `
     <div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;color:#0f172a;">
@@ -35,16 +35,16 @@ function buildNotificationEmail(type: string, title: string, body: string, appUr
       <h2 style="margin:0 0 12px;font-size:20px;">${escapeHtml(title)}</h2>
       <p style="margin:0 0 20px;font-size:14px;color:#475569;line-height:1.6;">${escapeHtml(body)}</p>
       <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:10px 18px;background:#e11d48;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:600;font-size:14px;">
-        Open RaktoLink
+        Open RoktoHelp
       </a>
       <p style="margin:20px 0 0;font-size:12px;color:#94a3b8;">
-        You received this email because you have an active account on RaktoLink.
+        You received this email because you have an active account on RoktoHelp.
       </p>
     </div>
   `.trim();
 
-  const text = `${badge.label}\n\n${title}\n\n${body}\n\nOpen RaktoLink: ${appUrl}`;
-  return { subject: `[RaktoLink] ${title}`, html, text };
+  const text = `${badge.label}\n\n${title}\n\n${body}\n\nOpen RoktoHelp: ${appUrl}`;
+  return { subject: `[RoktoHelp] ${title}`, html, text };
 }
 
 Deno.serve(async (req) => {
@@ -56,8 +56,8 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
     const resendApiKey = Deno.env.get('RESEND_API_KEY') ?? '';
-    const emailFrom = Deno.env.get('EMAIL_FROM') || 'RaktoLink <noreply@roktolink.org>';
-    const appUrl = Deno.env.get('APP_URL') || 'https://roktolink.org';
+    const emailFrom = Deno.env.get('EMAIL_FROM') || 'RoktoHelp <noreply@roktohelp.org>';
+    const appUrl = Deno.env.get('APP_URL') || 'https://roktohelp.org';
 
     if (!supabaseUrl || !serviceRoleKey || !resendApiKey) {
       return new Response(JSON.stringify({ error: 'Server email configuration incomplete' }), {

@@ -1,14 +1,14 @@
-# RaktoLink — Eligibility-Aware Blood Donor Matching & Emergency Response System
+# RoktoHelp — Eligibility-Aware Blood Donor Matching & Emergency Response System
 
-An eligibility-aware blood donor coordination platform and emergency hospital map built with **Node.js + Express**, **SQLite (`node:sqlite`)**, **Leaflet + OpenStreetMap**, and a **bilingual (EN | বাংলা) mobile-first clinical-editorial UI**, based on [RaktoLink_Complete_Project_Document.pdf](RaktoLink_Complete_Project_Document.pdf).
+An eligibility-aware blood donor coordination platform and emergency hospital map built with **Node.js + Express**, **SQLite (`node:sqlite`)**, **Leaflet + OpenStreetMap**, and a **bilingual (EN | বাংলা) mobile-first clinical-editorial UI**, based on [RoktoHelp_Complete_Project_Document.pdf](RoktoHelp_Complete_Project_Document.pdf).
 
-> **Medical Disclaimer:** RaktoLink coordinates eligible donors and hospital requests. It does **not** perform medical screening, blood typing, or cross-matching, which remain the responsibility of the hospital.
+> **Medical Disclaimer:** RoktoHelp coordinates eligible donors and hospital requests. It does **not** perform medical screening, blood typing, or cross-matching, which remain the responsibility of the hospital.
 
 ---
 
 ## Free-Tier Production Deployment (Cloudflare Pages + Supabase + Resend)
 
-RoktoLink is production-ready for 100% free-tier deployment:
+RoktoHelp is production-ready for 100% free-tier deployment:
 - **Frontend & Edge Functions**: Cloudflare Pages (`public/`, `functions/api/v1/*`, `scripts/build-pages.js`, `public/_headers`, `public/_redirects`)
 - **Database, Auth & Realtime**: Supabase PostgreSQL (`supabase/migrations/*` with Row Level Security on every sensitive table, Supabase Auth with email verification & password reset, and Supabase Realtime for authorized donor-requester chat & notifications)
 - **Email Delivery**: Resend SMTP (for Supabase Auth verification/reset emails) + Resend HTTPS API (`supabase/functions/send-email-notification` & `functions/api/v1/notify-email.js` for blood request, donor response, and message notifications)
@@ -23,7 +23,7 @@ See the complete step-by-step deployment & custom domain guide in **[DEPLOYMENT.
 |---|---|---|
 | **1. Project & Security Bootstrap** | Initialized Express 4 server with `helmet` CSP, `cors`, `express-rate-limit`, `.env.example`, `.gitignore`, and `render.yaml` for free hosting. | `package.json`, `src/server.js`, `src/middleware/rateLimits.js`, `render.yaml` |
 | **2. Secure Database & Crypto** | Implemented 19 relational tables (18 core PDF tables + `access_verifications`), AES-256-GCM PII encryption at rest, keyed HMAC lookup hashes, coordinate fuzzing (`~350–750m`), and masking utilities. | `src/db/schema.sql`, `src/db/index.js`, `src/utils/crypto.js`, `src/utils/geo.js` |
-| **3. Bangladesh Seed Data** | Seeded 8 blood groups, 64 compatibility pairs, 70 Bangladesh areas, **50 verified hospitals** across Dhaka & major divisions, 17 realistic donors, configurable `system_settings`, and sample active requests. | `src/db/seed.js`, `src/config/raktolink.js` |
+| **3. Bangladesh Seed Data** | Seeded 8 blood groups, 64 compatibility pairs, 70 Bangladesh areas, **50 verified hospitals** across Dhaka & major divisions, 17 realistic donors, configurable `system_settings`, and sample active requests. | `src/db/seed.js`, `src/config/roktohelp.js` |
 | **4. Entry Gate & Auth** | Built mandatory **Location + Terms & Conditions Verification Gate** (`POST /api/v1/access/verify-location`), Email OTP verification (HMAC-hashed, 10m expiry, max 5 tries), JWT auth with `token_version` logout-all-devices, and GDPR-style account anonymization. | `src/services/accessService.js`, `src/services/authService.js`, `src/middleware/auth.js` |
 | **5. Matching, Alerts & Escalation** | Built eligibility engine, spatial bounding-box + Haversine radius search, transparent rank scoring, AI response probability + smart batching, atomic slot-locking one-tap Accept/Decline, contact-reveal-after-accept, auto-escalation, two-sided confirmation, penalties/appeals, and admin audit logs. | `src/services/eligibilityService.js`, `src/services/matchingService.js`, `src/services/requestService.js`, `src/services/alertService.js`, `src/services/donationService.js`, `src/services/penaltyService.js`, `src/services/adminService.js`, `src/routes/api.js` |
 | **6. Blood-Donation UI & Map** | Built clinical-editorial UI with dark "Night Duty" mode, live EKG heartbeat hero, live emergency ticker, interactive Leaflet hospital & fuzzed-donor radius map, compatibility visualizer, Bangla/English free-text smart parser, donor privacy hub, and admin governance view. | `public/index.html`, `public/css/styles.css`, `public/js/map.js`, `public/js/app.js`, `public/js/api.js`, `public/js/i18n.js`, `public/manifest.webmanifest` |
@@ -43,7 +43,7 @@ See the complete step-by-step deployment & custom domain guide in **[DEPLOYMENT.
 - **Contact Reveal Gate**: A donor's name and phone number are decrypted and shown to the requester **only after** the donor explicitly accepts the alert, which also opens a private encrypted chat channel.
 - **Full User Controls**: Donors can toggle Show Phone / Show Email, Hide from Search, set Quiet Hours, Log Out of All Devices (via `token_version` revocation), or permanently Delete & Anonymize Account (wipes all PII while preserving foreign-key audit history).
 - **JWT Auth & Production Env Guard**: JWT tokens carry a `token_version` for instant revocation. When `NODE_ENV=production`, the server refuses to start unless `JWT_SECRET`, `TOKEN_HMAC_SECRET`, and a valid 64-hex `ENCRYPTION_KEY` are configured.
-- **SQLite Database**: WAL-mode `node:sqlite` (`DatabaseSync`), foreign keys enforced, automatic schema creation + migrations, and automatic demo seeding. Database path configurable via `DB_PATH` (default `./data/raktolink.db`).
+- **SQLite Database**: WAL-mode `node:sqlite` (`DatabaseSync`), foreign keys enforced, automatic schema creation + migrations, and automatic demo seeding. Database path configurable via `DB_PATH` (default `./data/roktohelp.db`).
 - **Append-Only Audit Logs**: All admin and security actions (bans, penalty reviews, setting changes, login events) are logged with masked IPs (`x.x.x.x`).
 
 ---
@@ -69,8 +69,8 @@ Open `http://localhost:3000` in your browser. Allow location access when the Saf
 
 | Role | Email | Password |
 |---|---|---|
-| Donor / Requester | `tanvir@raktolink.demo` | `Demo@Rakto2026` |
-| Super Admin | `admin@raktolink.demo` | `Admin@Rakto2026` |
+| Donor / Requester | `tanvir@roktohelp.demo` | `Demo@Rakto2026` |
+| Super Admin | `admin@roktohelp.demo` | `Admin@Rakto2026` |
 
 ---
 
@@ -90,7 +90,7 @@ The repository includes `render.yaml` and a `/api/v1/health` health-check endpoi
    | `JWT_SECRET` | 64-character random hex string |
    | `TOKEN_HMAC_SECRET` | 64-character random hex string |
    | `ENCRYPTION_KEY` | 64-character random hex string |
-   | `DB_PATH` | `/tmp/raktolink.db` (or persistent disk mount path) |
+   | `DB_PATH` | `/tmp/roktohelp.db` (or persistent disk mount path) |
 
    Generate all three secrets at once:
    ```powershell
@@ -99,7 +99,7 @@ The repository includes `render.yaml` and a `/api/v1/health` health-check endpoi
 
 4. **Custom Domain + Free HTTPS**: In Render Dashboard → **Settings → Custom Domains**, add your domain. Point a `CNAME` (or Cloudflare `A` record) to the Render hostname. TLS is provisioned automatically.
 
-> **Note on free-tier storage:** Render's free tier uses an ephemeral filesystem — `data/raktolink.db` resets on restart. Attach a **Persistent Disk** or use a free external PostgreSQL database (Neon / Supabase) for durable production data.
+> **Note on free-tier storage:** Render's free tier uses an ephemeral filesystem — `data/roktohelp.db` resets on restart. Attach a **Persistent Disk** or use a free external PostgreSQL database (Neon / Supabase) for durable production data.
 
 ---
 

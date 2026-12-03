@@ -5,7 +5,7 @@ const {
   BLOOD_GROUPS,
   COMPATIBLE_DONORS_FOR_RECIPIENT,
   DEFAULT_SETTINGS,
-} = require('../config/raktolink');
+} = require('../config/roktohelp');
 const { encryptField, hmacHash, maskName, sha256Hex } = require('../utils/crypto');
 const { fuzzLocation } = require('../utils/geo');
 
@@ -180,23 +180,23 @@ function daysAgoIso(days) {
 }
 
 const DONORS_SEED = [
-  { name: 'Tanvir Rahman', email: 'tanvir@raktolink.demo', phone: '+8801711000101', bg: 'O-', gender: 'male', area: 'shahbagh', lat: 23.736, lng: 90.396, lastDays: 145, level: 3, badge: 1, donations: 12, received: 14, responded: 13, noShows: 0, rank: 9.4 },
-  { name: 'Nusrat Jahan', email: 'nusrat@raktolink.demo', phone: '+8801711000102', bg: 'B+', gender: 'female', area: 'dhanmondi', lat: 23.744, lng: 90.376, lastDays: 160, level: 3, badge: 1, donations: 9, received: 10, responded: 9, noShows: 0, rank: 8.9 },
-  { name: 'Ariful Islam', email: 'ariful@raktolink.demo', phone: '+8801711000103', bg: 'A+', gender: 'male', area: 'panthapath', lat: 23.751, lng: 90.386, lastDays: 112, level: 2, badge: 0, donations: 4, received: 5, responded: 4, noShows: 0, rank: 7.8 },
-  { name: 'Mehedi Hasan', email: 'mehedi@raktolink.demo', phone: '+8801711000104', bg: 'O+', gender: 'male', area: 'gulshan', lat: 23.794, lng: 90.411, lastDays: 200, level: 3, badge: 1, donations: 15, received: 16, responded: 15, noShows: 0, rank: 9.7 },
-  { name: 'Farhana Yasmin', email: 'farhana@raktolink.demo', phone: '+8801711000105', bg: 'AB+', gender: 'female', area: 'bashundhara', lat: 23.814, lng: 90.429, lastDays: 135, level: 2, badge: 1, donations: 6, received: 7, responded: 6, noShows: 0, rank: 8.2 },
-  { name: 'Sajidul Karim', email: 'sajid@raktolink.demo', phone: '+8801711000106', bg: 'B-', gender: 'male', area: 'mirpur', lat: 23.805, lng: 90.369, lastDays: 98, level: 3, badge: 1, donations: 7, received: 8, responded: 8, noShows: 0, rank: 8.5 },
-  { name: 'Tasnim Akter', email: 'tasnim@raktolink.demo', phone: '+8801711000107', bg: 'A-', gender: 'female', area: 'mohammadpur', lat: 23.767, lng: 90.361, lastDays: 180, level: 2, badge: 0, donations: 3, received: 4, responded: 4, noShows: 0, rank: 7.5 },
-  { name: 'Nafis Chowdhury', email: 'nafis@raktolink.demo', phone: '+8801711000108', bg: 'O-', gender: 'male', area: 'mohakhali', lat: 23.779, lng: 90.404, lastDays: null, level: 2, badge: 1, donations: 2, received: 2, responded: 2, noShows: 0, rank: 7.9 },
-  { name: 'Rashedul Alam', email: 'rashed@raktolink.demo', phone: '+8801711000109', bg: 'B+', gender: 'male', area: 'mugda', lat: 23.733, lng: 90.428, lastDays: 95, level: 3, badge: 1, donations: 11, received: 12, responded: 11, noShows: 0, rank: 9.1 },
-  { name: 'Sadia Afrin', email: 'sadia@raktolink.demo', phone: '+8801711000110', bg: 'O+', gender: 'female', area: 'uttara', lat: 23.873, lng: 90.382, lastDays: 155, level: 2, badge: 0, donations: 5, received: 6, responded: 5, noShows: 0, rank: 8.0 },
-  { name: 'Imran Hossain', email: 'imran@raktolink.demo', phone: '+8801711000111', bg: 'AB-', gender: 'male', area: 'kurmitola', lat: 23.819, lng: 90.406, lastDays: 120, level: 3, badge: 1, donations: 8, received: 9, responded: 9, noShows: 0, rank: 8.8 },
-  { name: 'Mahmudul Bari', email: 'mahmud@raktolink.demo', phone: '+8801711000112', bg: 'A+', gender: 'male', area: 'shahbagh', lat: 23.731, lng: 90.399, lastDays: 35, level: 3, badge: 1, donations: 10, received: 11, responded: 10, noShows: 0, rank: 8.4 }, // Recently donated -> ineligible right now (great for testing!)
-  { name: 'Shafin Ahmed', email: 'shafin@raktolink.demo', phone: '+8801711000113', bg: 'O+', gender: 'male', area: 'savar', lat: 23.851, lng: 90.262, lastDays: 140, level: 2, badge: 0, donations: 3, received: 4, responded: 3, noShows: 0, rank: 7.4 },
-  { name: 'Rifat Kabir', email: 'rifat@raktolink.demo', phone: '+8801711000114', bg: 'B+', gender: 'male', area: 'chattogram', lat: 22.358, lng: 91.828, lastDays: 110, level: 3, badge: 1, donations: 6, received: 7, responded: 6, noShows: 0, rank: 8.3 },
-  { name: 'Tahmina Sultana', email: 'tahmina@raktolink.demo', phone: '+8801711000115', bg: 'O-', gender: 'female', area: 'sylhet', lat: 24.899, lng: 91.858, lastDays: 165, level: 3, badge: 1, donations: 8, received: 8, responded: 8, noShows: 0, rank: 9.2 },
-  { name: 'Kamrul Hasan', email: 'kamrul@raktolink.demo', phone: '+8801711000116', bg: 'A+', gender: 'male', area: 'rajshahi', lat: 24.374, lng: 88.591, lastDays: 125, level: 2, badge: 0, donations: 4, received: 5, responded: 4, noShows: 0, rank: 7.7 },
-  { name: 'Faisal Mahmud', email: 'faisal@raktolink.demo', phone: '+8801711000117', bg: 'B+', gender: 'male', area: 'khulna', lat: 22.831, lng: 89.539, lastDays: 130, level: 3, badge: 1, donations: 7, received: 7, responded: 7, noShows: 0, rank: 8.7 },
+  { name: 'Tanvir Rahman', email: 'tanvir@roktohelp.demo', phone: '+8801711000101', bg: 'O-', gender: 'male', area: 'shahbagh', lat: 23.736, lng: 90.396, lastDays: 145, level: 3, badge: 1, donations: 12, received: 14, responded: 13, noShows: 0, rank: 9.4 },
+  { name: 'Nusrat Jahan', email: 'nusrat@roktohelp.demo', phone: '+8801711000102', bg: 'B+', gender: 'female', area: 'dhanmondi', lat: 23.744, lng: 90.376, lastDays: 160, level: 3, badge: 1, donations: 9, received: 10, responded: 9, noShows: 0, rank: 8.9 },
+  { name: 'Ariful Islam', email: 'ariful@roktohelp.demo', phone: '+8801711000103', bg: 'A+', gender: 'male', area: 'panthapath', lat: 23.751, lng: 90.386, lastDays: 112, level: 2, badge: 0, donations: 4, received: 5, responded: 4, noShows: 0, rank: 7.8 },
+  { name: 'Mehedi Hasan', email: 'mehedi@roktohelp.demo', phone: '+8801711000104', bg: 'O+', gender: 'male', area: 'gulshan', lat: 23.794, lng: 90.411, lastDays: 200, level: 3, badge: 1, donations: 15, received: 16, responded: 15, noShows: 0, rank: 9.7 },
+  { name: 'Farhana Yasmin', email: 'farhana@roktohelp.demo', phone: '+8801711000105', bg: 'AB+', gender: 'female', area: 'bashundhara', lat: 23.814, lng: 90.429, lastDays: 135, level: 2, badge: 1, donations: 6, received: 7, responded: 6, noShows: 0, rank: 8.2 },
+  { name: 'Sajidul Karim', email: 'sajid@roktohelp.demo', phone: '+8801711000106', bg: 'B-', gender: 'male', area: 'mirpur', lat: 23.805, lng: 90.369, lastDays: 98, level: 3, badge: 1, donations: 7, received: 8, responded: 8, noShows: 0, rank: 8.5 },
+  { name: 'Tasnim Akter', email: 'tasnim@roktohelp.demo', phone: '+8801711000107', bg: 'A-', gender: 'female', area: 'mohammadpur', lat: 23.767, lng: 90.361, lastDays: 180, level: 2, badge: 0, donations: 3, received: 4, responded: 4, noShows: 0, rank: 7.5 },
+  { name: 'Nafis Chowdhury', email: 'nafis@roktohelp.demo', phone: '+8801711000108', bg: 'O-', gender: 'male', area: 'mohakhali', lat: 23.779, lng: 90.404, lastDays: null, level: 2, badge: 1, donations: 2, received: 2, responded: 2, noShows: 0, rank: 7.9 },
+  { name: 'Rashedul Alam', email: 'rashed@roktohelp.demo', phone: '+8801711000109', bg: 'B+', gender: 'male', area: 'mugda', lat: 23.733, lng: 90.428, lastDays: 95, level: 3, badge: 1, donations: 11, received: 12, responded: 11, noShows: 0, rank: 9.1 },
+  { name: 'Sadia Afrin', email: 'sadia@roktohelp.demo', phone: '+8801711000110', bg: 'O+', gender: 'female', area: 'uttara', lat: 23.873, lng: 90.382, lastDays: 155, level: 2, badge: 0, donations: 5, received: 6, responded: 5, noShows: 0, rank: 8.0 },
+  { name: 'Imran Hossain', email: 'imran@roktohelp.demo', phone: '+8801711000111', bg: 'AB-', gender: 'male', area: 'kurmitola', lat: 23.819, lng: 90.406, lastDays: 120, level: 3, badge: 1, donations: 8, received: 9, responded: 9, noShows: 0, rank: 8.8 },
+  { name: 'Mahmudul Bari', email: 'mahmud@roktohelp.demo', phone: '+8801711000112', bg: 'A+', gender: 'male', area: 'shahbagh', lat: 23.731, lng: 90.399, lastDays: 35, level: 3, badge: 1, donations: 10, received: 11, responded: 10, noShows: 0, rank: 8.4 }, // Recently donated -> ineligible right now (great for testing!)
+  { name: 'Shafin Ahmed', email: 'shafin@roktohelp.demo', phone: '+8801711000113', bg: 'O+', gender: 'male', area: 'savar', lat: 23.851, lng: 90.262, lastDays: 140, level: 2, badge: 0, donations: 3, received: 4, responded: 3, noShows: 0, rank: 7.4 },
+  { name: 'Rifat Kabir', email: 'rifat@roktohelp.demo', phone: '+8801711000114', bg: 'B+', gender: 'male', area: 'chattogram', lat: 22.358, lng: 91.828, lastDays: 110, level: 3, badge: 1, donations: 6, received: 7, responded: 6, noShows: 0, rank: 8.3 },
+  { name: 'Tahmina Sultana', email: 'tahmina@roktohelp.demo', phone: '+8801711000115', bg: 'O-', gender: 'female', area: 'sylhet', lat: 24.899, lng: 91.858, lastDays: 165, level: 3, badge: 1, donations: 8, received: 8, responded: 8, noShows: 0, rank: 9.2 },
+  { name: 'Kamrul Hasan', email: 'kamrul@roktohelp.demo', phone: '+8801711000116', bg: 'A+', gender: 'male', area: 'rajshahi', lat: 24.374, lng: 88.591, lastDays: 125, level: 2, badge: 0, donations: 4, received: 5, responded: 4, noShows: 0, rank: 7.7 },
+  { name: 'Faisal Mahmud', email: 'faisal@roktohelp.demo', phone: '+8801711000117', bg: 'B+', gender: 'male', area: 'khulna', lat: 22.831, lng: 89.539, lastDays: 130, level: 3, badge: 1, donations: 7, received: 7, responded: 7, noShows: 0, rank: 8.7 },
 ];
 
 function syncBangladeshGeoData(db) {
@@ -314,8 +314,8 @@ function seedDatabase(db) {
     const adminRes = insUser.run(
       encryptField('Rakibul Hasan'),
       maskName('Rakibul Hasan'),
-      hmacHash('admin@raktolink.demo'),
-      encryptField('admin@raktolink.demo'),
+      hmacHash('admin@roktohelp.demo'),
+      encryptField('admin@roktohelp.demo'),
       hmacHash('+8801700000001'),
       encryptField('+8801700000001'),
       adminPasswordHash
@@ -437,7 +437,7 @@ function seedDatabase(db) {
 if (require.main === module) {
   const db = getDb();
   const inserted = seedDatabase(db);
-  console.log(inserted ? 'RaktoLink database seeded successfully.' : 'Database already contains data; skipped.');
+  console.log(inserted ? 'RoktoHelp database seeded successfully.' : 'Database already contains data; skipped.');
 }
 
 module.exports = { seedDatabase, HOSPITALS_SEED, AREAS_SEED };

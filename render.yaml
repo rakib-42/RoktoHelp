@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: raktolink
+    name: roktohelp
     runtime: node
     plan: free
     buildCommand: npm install
@@ -16,7 +16,7 @@ services:
       - key: ENCRYPTION_KEY
         generateValue: true
       - key: DB_PATH
-        value: /tmp/raktolink.db
+        value: /tmp/roktohelp.db
       - key: ENABLE_PHONE_OTP
         value: "false"
       - key: APP_URL

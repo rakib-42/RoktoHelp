@@ -27,7 +27,7 @@ function createApiRouter(db) {
   router.get('/health', (_req, res) => {
     res.json({
       status: 'ok',
-      service: 'RaktoLink API',
+      service: 'RoktoHelp API',
       emailProvider: emailService.getEmailProviderStatus(),
       phoneOtpEnabled: process.env.ENABLE_PHONE_OTP === 'true',
       timestamp: new Date().toISOString(),

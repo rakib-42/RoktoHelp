@@ -148,7 +148,7 @@ async function fetchRssWithTimeout(url, timeoutMs = 4500) {
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'RoktoLink-EmergencyMonitor/1.1' },
+      headers: { 'User-Agent': 'RoktoHelp-EmergencyMonitor/1.1' },
     });
     if (!res.ok) return '';
     return await res.text();
@@ -211,7 +211,7 @@ async function scanAccidentNews(db, { forceRefresh = false, skipNetwork = false 
           title: '24/7 Trauma & Accident Blood Readiness — National Emergency Dispatch Active',
           link: null,
           pubDate: new Date().toISOString(),
-          newsSource: 'RoktoLink Dispatch',
+          newsSource: 'RoktoHelp Dispatch',
           matchedBy: 'national_standby',
           emergencyHotline: '999',
           hospital: {

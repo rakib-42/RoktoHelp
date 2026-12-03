@@ -1,12 +1,12 @@
-# RaktoLink — Complete Project Brief & Collaboration Guide for ChatGPT
+# RoktoHelp — Complete Project Brief & Collaboration Guide for ChatGPT
 
-Use this file to bring **ChatGPT** (or any collaborating developer/AI) up to speed instantly so you, ChatGPT, and Antigravity can build and refine **RaktoLink** together without breaking security or privacy rules.
+Use this file to bring **ChatGPT** (or any collaborating developer/AI) up to speed instantly so you, ChatGPT, and Antigravity can build and refine **RoktoHelp** together without breaking security or privacy rules.
 
 ---
 
-## 1. What RaktoLink Is
+## 1. What RoktoHelp Is
 
-**RaktoLink** is an **eligibility-aware blood donor matching and emergency hospital coordination web app** (based on `RaktoLink_Complete_Project_Document.pdf`).
+**RoktoHelp** is an **eligibility-aware blood donor matching and emergency hospital coordination web app** (based on `RoktoHelp_Complete_Project_Document.pdf`).
 
 It solves emergency blood coordination in Bangladesh by:
 1. Requiring every visitor to pass a **Current Location + Terms & Conditions Verification Gate** before entering.
@@ -19,14 +19,14 @@ It solves emergency blood coordination in Bangladesh by:
 ## 2. Tech Stack & Folder Structure
 
 - **Runtime & Backend**: Node.js (`v24+`) + Express (`/api/v1/...`), serving `public/` as a unified full-stack app (ideal for free hosting).
-- **Database**: Built-in `node:sqlite` (`data/raktolink.db`) with 19 normalized relational tables (`src/db/schema.sql`) and automatic seed data (`src/db/seed.js`).
+- **Database**: Built-in `node:sqlite` (`data/roktohelp.db`) with 19 normalized relational tables (`src/db/schema.sql`) and automatic seed data (`src/db/seed.js`).
 - **Frontend**: Vanilla HTML/CSS/JS + **Leaflet + OpenStreetMap** (`public/js/map.js`), bilingual **EN | বাংলা** (`public/js/i18n.js`), mobile-first bottom nav + PWA manifest.
 - **Security**: `helmet` (CSP headers), `express-rate-limit`, `bcryptjs` password hashing, `jsonwebtoken`, **AES-256-GCM** encryption at rest (`src/utils/crypto.js`), keyed HMAC-SHA256 hashes for lookup & OTP/alert tokens.
 
 ```text
 src/
 ├── server.js                  # Express app, Helmet CSP, static hosting, 60s escalation/penalty scheduler
-├── config/raktolink.js        # Configurable rest intervals, weights, blood compatibility map
+├── config/roktohelp.js        # Configurable rest intervals, weights, blood compatibility map
 ├── db/
 │   ├── index.js               # SQLite connection, WAL mode, atomic withTransaction()
 │   ├── schema.sql             # 19 tables (PDF Part 4 + access_verifications)
@@ -81,7 +81,7 @@ public/
 
 ## 5. Prompt Template to Copy-Paste into ChatGPT
 
-> "We are building **RaktoLink**, an eligibility-aware blood donor matching and emergency hospital web app in Node.js + Express (`node:sqlite`, Leaflet + OpenStreetMap, vanilla HTML/CSS/JS).
+> "We are building **RoktoHelp**, an eligibility-aware blood donor matching and emergency hospital web app in Node.js + Express (`node:sqlite`, Leaflet + OpenStreetMap, vanilla HTML/CSS/JS).
 > Here are our strict rules:
 > 1) Visitors must verify GPS location + accept Terms & Medical Disclaimer via `/api/v1/access/verify-location` before accessing the site.
 > 2) PII (`email`, `phone`, `name`, `contact_phone`) is AES-256-GCM encrypted in SQLite and NEVER returned in search results; coordinates are fuzzed (`~350–750m`).
@@ -95,5 +95,5 @@ public/
 
 1. **Free Node.js Hosts**: Render (`render.yaml` included), Koyeb, or Railway.
 2. **Environment Variables**: Set `NODE_ENV=production`, `JWT_SECRET`, `ENCRYPTION_KEY` (64 hex chars), `TOKEN_HMAC_SECRET`.
-3. **Important Production Note for Free Hosting**: Render's free tier uses an ephemeral filesystem (`/tmp/raktolink.db` resets on server restart). For permanent production data on free tier, either attach a persistent disk or connect a free PostgreSQL database (Neon / Supabase) by adapting `src/db/index.js`.
+3. **Important Production Note for Free Hosting**: Render's free tier uses an ephemeral filesystem (`/tmp/roktohelp.db` resets on server restart). For permanent production data on free tier, either attach a persistent disk or connect a free PostgreSQL database (Neon / Supabase) by adapting `src/db/index.js`.
 4. **Free Domain + HTTPS**: Connect a custom domain (or free DuckDNS / Cloudflare DNS subdomain) in your host's Custom Domain settings with a `CNAME` record; TLS/HTTPS is provisioned automatically.

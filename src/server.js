@@ -88,7 +88,7 @@ function createApp(customDbPath = null) {
     const payload = { error: err.message || 'Internal server error' };
     if (err.existingRequestId) payload.existingRequestId = err.existingRequestId;
     if (status >= 500) {
-      console.error('[RoktoLink Error]', err.message);
+      console.error('[RoktoHelp Error]', err.message);
     }
     res.status(status).json(payload);
   });
@@ -101,7 +101,7 @@ if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
 
   const server = app.listen(port, () => {
-    console.log(`RoktoLink running at http://localhost:${port}`);
+    console.log(`RoktoHelp running at http://localhost:${port}`);
   });
 
   const sweepTimer = setInterval(() => {

@@ -1,5 +1,5 @@
 /**
- * RoktoLink Supabase Client Integration
+ * RoktoHelp Supabase Client Integration
  * Handles Supabase Auth (registration, login, email verification, password reset),
  * Supabase Realtime (secure chat & live notifications), and Resend email dispatch.
  */
@@ -9,7 +9,7 @@ window.RaktoSupabase = (() => {
   let activeNotifChannel = null;
 
   function getEnv() {
-    return window.__ROKTOLINK_ENV__ || {};
+    return window.__ROKTOHELP_ENV__ || {};
   }
 
   function isSupabaseMode() {

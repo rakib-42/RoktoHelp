@@ -1,5 +1,5 @@
 /**
- * Cloudflare Pages Build Script for RoktoLink
+ * Cloudflare Pages Build Script for RoktoHelp
  * 1. Copies Leaflet static assets from node_modules into public/lib/leaflet
  * 2. Generates public/js/env.js with ONLY public Supabase client config
  *    (NEVER writes SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, or other secrets)
@@ -24,7 +24,7 @@ const supabaseUrl = rawSupabaseUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/
 const supabaseAnonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
 
 const envContent = `// Generated at build time by scripts/build-pages.js (public keys only)
-window.__ROKTOLINK_ENV__ = {
+window.__ROKTOHELP_ENV__ = {
   SUPABASE_URL: ${JSON.stringify(supabaseUrl)},
   SUPABASE_ANON_KEY: ${JSON.stringify(supabaseAnonKey)},
 };

@@ -1,4 +1,4 @@
--- RoktoLink Row Level Security (RLS) Policies
+-- RoktoHelp Row Level Security (RLS) Policies
 -- Migration 002: Enforce strict access control on every sensitive table
 
 -- Helper functions (SECURITY DEFINER so RLS policies don't recurse)

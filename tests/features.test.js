@@ -95,7 +95,7 @@ test('Guest Mode enters without location or login and accesses public views', as
     const otpSend = await apiCall(app, '/auth/otp/send', {
       method: 'POST',
       headers: guestHeaders,
-      body: { target: 'guest@raktolink.demo', purpose: 'guest_request' },
+      body: { target: 'guest@roktohelp.demo', purpose: 'guest_request' },
     });
     assert.equal(otpSend.status, 200);
     assert.ok(otpSend.data.devOtpPreview);
@@ -103,7 +103,7 @@ test('Guest Mode enters without location or login and accesses public views', as
     const otpVerify = await apiCall(app, '/auth/otp/verify', {
       method: 'POST',
       headers: guestHeaders,
-      body: { target: 'guest@raktolink.demo', purpose: 'guest_request', code: otpSend.data.devOtpPreview },
+      body: { target: 'guest@roktohelp.demo', purpose: 'guest_request', code: otpSend.data.devOtpPreview },
     });
     assert.equal(otpVerify.status, 200);
     assert.ok(otpVerify.data.guestOtpToken);
@@ -139,7 +139,7 @@ test('Future Blood Booking Calendar schedules, filters by month, and rejects pas
     const login = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'tanvir@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'tanvir@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     const authHeaders = { ...accessHeaders, Authorization: `Bearer ${login.data.token}` };
 
@@ -235,7 +235,7 @@ test('Manual location donor registration stores custom location and is searchabl
       headers: accessHeaders,
       body: {
         name: 'Manual Donor',
-        email: 'manual@raktolink.demo',
+        email: 'manual@roktohelp.demo',
         phone: '+8801755443322',
         password: 'Password123',
         role: 'donor',
@@ -255,7 +255,7 @@ test('Manual location donor registration stores custom location and is searchabl
     const otpRes = await apiCall(app, '/auth/otp/verify', {
       method: 'POST',
       headers: accessHeaders,
-      body: { target: 'manual@raktolink.demo', purpose: 'register', code: regRes.data.devOtpPreview },
+      body: { target: 'manual@roktohelp.demo', purpose: 'register', code: regRes.data.devOtpPreview },
     });
     assert.equal(otpRes.status, 200);
     assert.equal(otpRes.data.user.donor.manualLocation, 'Mirpur-10, Road 4, Dhaka');
@@ -267,7 +267,7 @@ test('Manual location donor registration stores custom location and is searchabl
       headers: accessHeaders,
       body: {
         name: 'Text Loc Donor',
-        email: 'textloc@raktolink.demo',
+        email: 'textloc@roktohelp.demo',
         phone: '+8801755443399',
         password: 'Password123',
         role: 'donor',
@@ -309,7 +309,7 @@ test('Health, Admin role guard, and Profile deletion/anonymization', async () =>
     const loginUser = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'tanvir@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'tanvir@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     const userHeaders = { ...accessHeaders, Authorization: `Bearer ${loginUser.data.token}` };
 
@@ -321,7 +321,7 @@ test('Health, Admin role guard, and Profile deletion/anonymization', async () =>
     const loginAdmin = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'admin@raktolink.demo', password: 'Admin@Rakto2026' },
+      body: { identifier: 'admin@roktohelp.demo', password: 'Admin@Rakto2026' },
     });
     const adminRes = await apiCall(app, '/admin/overview', {
       headers: { ...accessHeaders, Authorization: `Bearer ${loginAdmin.data.token}` },
@@ -343,7 +343,7 @@ test('BFS expanding-radius search, RoktoBot AI chat, Landmark parser, and News A
     const loginUser = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'tanvir@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'tanvir@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     const userHeaders = { ...accessHeaders, Authorization: `Bearer ${loginUser.data.token}` };
 

@@ -98,7 +98,7 @@
 
   function applyLanguage(lang) {
     state.lang = lang;
-    const dict = window.RAKTOLINK_I18N[lang] || window.RAKTOLINK_I18N.en;
+    const dict = window.ROKTOHELP_I18N[lang] || window.ROKTOHELP_I18N.en;
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
       if (dict[key]) el.textContent = dict[key];
@@ -203,13 +203,14 @@
         }),
       });
       window.RaktoApi.setAccessToken(data.accessToken);
+      const center = data?.fuzzedCenter || { lat: 23.8103, lng: 90.4125 };
       state.isGuest = true;
       state.verifiedCenter = {
-        lat: data.fuzzedCenter.lat,
-        lng: data.fuzzedCenter.lng,
+        lat: center.lat,
+        lng: center.lng,
         areaLabel: 'Guest Mode',
       };
-      state.searchCenter = { lat: data.fuzzedCenter.lat, lng: data.fuzzedCenter.lng };
+      state.searchCenter = { lat: center.lat, lng: center.lng };
       document.getElementById('access-gate-overlay').classList.add('hidden');
       showVerifiedPill('Guest Mode', true);
       await bootstrapApp();
@@ -255,12 +256,13 @@
             }),
           });
           window.RaktoApi.setAccessToken(data.accessToken);
+          const center = data?.fuzzedCenter || { lat: pos.coords.latitude, lng: pos.coords.longitude };
           state.verifiedCenter = {
-            lat: data.fuzzedCenter.lat,
-            lng: data.fuzzedCenter.lng,
+            lat: center.lat,
+            lng: center.lng,
             areaLabel: data.verifiedArea?.name || 'Verified',
           };
-          state.searchCenter = { lat: data.fuzzedCenter.lat, lng: data.fuzzedCenter.lng };
+          state.searchCenter = { lat: center.lat, lng: center.lng };
           document.getElementById('access-gate-overlay').classList.add('hidden');
           showVerifiedPill(state.verifiedCenter.areaLabel);
           await bootstrapApp();
@@ -282,7 +284,7 @@
   }
 
   async function bootstrapApp() {
-    window.RaktoMap.init('raktolink-map', {
+    window.RaktoMap.init('roktohelp-map', {
       onHospitalPick: (hosp) => {
         document.getElementById('search-hospital').value = String(hosp.id);
         document.getElementById('search-hospital-text').value = hosp.name;
@@ -485,7 +487,7 @@
         donorHeroAvatar.classList.add('hidden');
         donorHeroDefaultSvg.classList.remove('hidden');
       }
-      btn.textContent = (window.RAKTOLINK_I18N[state.lang] || window.RAKTOLINK_I18N.en).navAuth;
+      btn.textContent = (window.ROKTOHELP_I18N[state.lang] || window.ROKTOHELP_I18N.en).navAuth;
       btn.classList.remove('btn-signout');
       adminNav.classList.add('hidden');
       guestOtpBox.classList.remove('hidden');
@@ -1549,8 +1551,9 @@
           body: JSON.stringify({ lat, lng, acceptedTerms: true, termsVersion: state.termsVersion }),
         });
         window.RaktoApi.setAccessToken(data.accessToken);
-        state.verifiedCenter = { lat: data.fuzzedCenter.lat, lng: data.fuzzedCenter.lng, areaLabel: data.verifiedArea?.name || 'Verified' };
-        state.searchCenter = { lat: data.fuzzedCenter.lat, lng: data.fuzzedCenter.lng };
+        const center = data?.fuzzedCenter || { lat: 23.8103, lng: 90.4125 };
+        state.verifiedCenter = { lat: center.lat, lng: center.lng, areaLabel: data.verifiedArea?.name || 'Verified' };
+        state.searchCenter = { lat: center.lat, lng: center.lng };
         document.getElementById('access-gate-overlay').classList.add('hidden');
         showVerifiedPill(state.verifiedCenter.areaLabel);
         await bootstrapApp();
@@ -1559,7 +1562,7 @@
         statusEl.style.color = 'var(--crimson)';
       }
     });
-    document.addEventListener('raktolink:gate-required', () => {
+    document.addEventListener('roktohelp:gate-required', () => {
       document.getElementById('access-gate-overlay').classList.remove('hidden');
     });
 
@@ -2175,7 +2178,7 @@
             window.RaktoSupabase.dispatchEmailNotification({
               recipientUserId,
               type: 'message',
-              title: 'New Secure Message on RoktoLink',
+              title: 'New Secure Message on RoktoHelp',
               body: text.slice(0, 140),
             }).catch(() => {});
           }

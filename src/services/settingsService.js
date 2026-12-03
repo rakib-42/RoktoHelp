@@ -1,4 +1,4 @@
-const { DEFAULT_SETTINGS } = require('../config/raktolink');
+const { DEFAULT_SETTINGS } = require('../config/roktohelp');
 
 function getSetting(db, key) {
   const row = db.prepare('SELECT value FROM system_settings WHERE setting_key = ?').get(key);

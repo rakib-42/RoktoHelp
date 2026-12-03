@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { BLOOD_GROUPS } = require('../config/raktolink');
+const { BLOOD_GROUPS } = require('../config/roktohelp');
 const { encryptField, decryptField, hmacHash, sha256Hex, maskPhone } = require('../utils/crypto');
 const { isValidCoord } = require('../utils/geo');
 const { getJwtSecret } = require('../middleware/auth');

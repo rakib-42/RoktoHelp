@@ -1,7 +1,7 @@
 {
-  "name": "roktolink",
+  "name": "roktohelp",
   "version": "1.1.0",
-  "description": "RoktoLink: Eligibility-Aware Blood Donor Matching and Emergency Response System",
+  "description": "RoktoHelp: Eligibility-Aware Blood Donor Matching and Emergency Response System",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

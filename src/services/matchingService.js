@@ -1,4 +1,4 @@
-const { COMPATIBLE_DONORS_FOR_RECIPIENT } = require('../config/raktolink');
+const { COMPATIBLE_DONORS_FOR_RECIPIENT } = require('../config/roktohelp');
 const { boundingBox, haversineKm } = require('../utils/geo');
 const { decryptField } = require('../utils/crypto');
 const { getSetting } = require('./settingsService');

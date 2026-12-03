@@ -5,7 +5,7 @@ const { DatabaseSync } = require('node:sqlite');
 let dbInstance = null;
 
 function resolveDbPath(customPath) {
-  const target = customPath || process.env.DB_PATH || path.join(process.cwd(), 'data', 'raktolink.db');
+  const target = customPath || process.env.DB_PATH || path.join(process.cwd(), 'data', 'roktohelp.db');
   if (target !== ':memory:') {
     const dir = path.dirname(target);
     if (!fs.existsSync(dir)) {

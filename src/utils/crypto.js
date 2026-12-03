@@ -6,12 +6,12 @@ function getEncryptionKey() {
     return Buffer.from(hex, 'hex');
   }
   // Deterministic dev fallback derived from JWT_SECRET or fixed dev seed; production MUST set ENCRYPTION_KEY
-  const seed = process.env.JWT_SECRET || 'raktolink-dev-only-key-change-in-production';
+  const seed = process.env.JWT_SECRET || 'roktohelp-dev-only-key-change-in-production';
   return crypto.createHash('sha256').update(seed).digest();
 }
 
 function getHmacSecret() {
-  return process.env.TOKEN_HMAC_SECRET || process.env.JWT_SECRET || 'raktolink-dev-hmac-secret-change-in-production';
+  return process.env.TOKEN_HMAC_SECRET || process.env.JWT_SECRET || 'roktohelp-dev-hmac-secret-change-in-production';
 }
 
 /**

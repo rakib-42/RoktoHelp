@@ -1,4 +1,4 @@
--- RoktoLink Seed Data Migration
+-- RoktoHelp Seed Data Migration
 -- Migration 004: Blood groups, compatibility matrix, Bangladesh areas, verified hospitals, system settings
 
 INSERT INTO public.blood_groups (code) VALUES

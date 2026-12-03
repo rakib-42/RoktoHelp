@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const { validateAccessToken } = require('../services/accessService');
 
 function getJwtSecret() {
-  return process.env.JWT_SECRET || 'raktolink-dev-jwt-secret-change-in-production';
+  return process.env.JWT_SECRET || 'roktohelp-dev-jwt-secret-change-in-production';
 }
 
 function loadUserContext(db, userId, tokenVersion) {
@@ -76,7 +76,7 @@ function requireAccessVerified(db) {
     if (!verified) {
       return res.status(403).json({
         code: 'ACCESS_GATE_REQUIRED',
-        error: 'Location verification and Terms & Conditions acceptance are required before accessing RaktoLink.',
+        error: 'Location verification and Terms & Conditions acceptance are required before accessing RoktoHelp.',
       });
     }
     req.accessVerification = verified;

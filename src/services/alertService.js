@@ -1,4 +1,4 @@
-const { COMPATIBLE_DONORS_FOR_RECIPIENT } = require('../config/raktolink');
+const { COMPATIBLE_DONORS_FOR_RECIPIENT } = require('../config/roktohelp');
 const { withTransaction } = require('../db');
 const { generateSecureToken, hmacRawToken, decryptField } = require('../utils/crypto');
 const { haversineKm } = require('../utils/geo');

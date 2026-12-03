@@ -1,4 +1,4 @@
--- RoktoLink Production PostgreSQL Schema for Supabase
+-- RoktoHelp Production PostgreSQL Schema for Supabase
 -- Migration 001: Core tables, constraints, indexes, and Realtime publication
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;

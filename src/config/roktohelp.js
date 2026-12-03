@@ -1,5 +1,5 @@
 /**
- * Default configurable RaktoLink rules (mirrors config/raktolink.php in PDF Section 2.3 & 3.4.1).
+ * Default configurable RoktoHelp rules (mirrors config/roktohelp.php in PDF Section 2.3 & 3.4.1).
  * Runtime overrides live in the `system_settings` database table, never hard-coded.
  */
 const DEFAULT_SETTINGS = {

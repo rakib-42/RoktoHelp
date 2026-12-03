@@ -1,4 +1,4 @@
--- RoktoLink PostgreSQL Functions, Triggers, and Privacy-Safe RPCs
+-- RoktoHelp PostgreSQL Functions, Triggers, and Privacy-Safe RPCs
 -- Migration 003: Auth sync, automatic notifications, and safe donor search
 
 CREATE OR REPLACE FUNCTION public.mask_name_safe(full_name TEXT)
@@ -97,7 +97,7 @@ BEGIN
     NEW.request_id,
     NEW.id,
     format('Urgent %s Blood Needed (%s)', v_req.blood_group, upper(v_req.urgency)),
-    format('A patient at %s needs %s blood. Open RoktoLink to accept or decline.', v_req.place, v_req.blood_group)
+    format('A patient at %s needs %s blood. Open RoktoHelp to accept or decline.', v_req.place, v_req.blood_group)
   );
   RETURN NEW;
 END;

@@ -15,7 +15,7 @@ export async function onRequestPost(context) {
   const supabaseUrl = env.SUPABASE_URL;
   const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
   const resendApiKey = env.RESEND_API_KEY;
-  const emailFrom = env.EMAIL_FROM || 'RaktoLink <noreply@roktolink.org>';
+  const emailFrom = env.EMAIL_FROM || 'RoktoHelp <noreply@roktohelp.org>';
   const appUrl = env.APP_URL || new URL(request.url).origin;
 
   if (!supabaseUrl || !serviceRoleKey || !resendApiKey) {
@@ -79,7 +79,7 @@ export async function onRequestPost(context) {
       <strong style="font-size:18px;">Rakto<span style="color:#e11d48;">Link</span></strong>
       <h2 style="margin:12px 0;font-size:20px;">${escapeHtml(body.title)}</h2>
       <p style="margin:0 0 20px;font-size:14px;color:#475569;line-height:1.6;">${escapeHtml(body.body)}</p>
-      <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:10px 18px;background:#e11d48;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;font-size:14px;">Open RaktoLink</a>
+      <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:10px 18px;background:#e11d48;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;font-size:14px;">Open RoktoHelp</a>
     </div>
   `.trim();
 
@@ -92,7 +92,7 @@ export async function onRequestPost(context) {
     body: JSON.stringify({
       from: emailFrom,
       to: [recipient.email],
-      subject: `[RaktoLink] ${body.title}`,
+      subject: `[RoktoHelp] ${body.title}`,
       html,
       text: `${body.title}\n\n${body.body}\n\nOpen: ${appUrl}`,
     }),

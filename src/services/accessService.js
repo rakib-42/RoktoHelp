@@ -6,7 +6,7 @@ const { getSetting } = require('./settingsService');
 const { logAudit } = require('./auditService');
 
 function getJwtSecret() {
-  return process.env.JWT_SECRET || 'roktolink-dev-jwt-secret-change-in-production';
+  return process.env.JWT_SECRET || 'roktohelp-dev-jwt-secret-change-in-production';
 }
 
 function getTermsDocument(db) {
@@ -15,22 +15,22 @@ function getTermsDocument(db) {
     version: termsVersion,
     updatedAt: '2026-11-26',
     medicalDisclaimer:
-      'RoktoLink একটি স্বেচ্ছাসেবী রক্তদাতা সমন্বয় প্ল্যাটফর্ম। এটি কোনো হাসপাতাল, ব্লাড ব্যাংক, বা চিকিৎসা সেবা প্রদানকারী প্রতিষ্ঠান নয়। রক্তের গ্রুপ যাচাই, ক্রস-ম্যাচিং, এবং সংক্রামক রোগ পরীক্ষা (HIV, হেপাটাইটিস বি/সি, ম্যালেরিয়া ইত্যাদি) সম্পূর্ণভাবে সংশ্লিষ্ট হাসপাতাল ও চিকিৎসকের দায়িত্ব।',
+      'RoktoHelp একটি স্বেচ্ছাসেবী রক্তদাতা সমন্বয় প্ল্যাটফর্ম। এটি কোনো হাসপাতাল, ব্লাড ব্যাংক, বা চিকিৎসা সেবা প্রদানকারী প্রতিষ্ঠান নয়। রক্তের গ্রুপ যাচাই, ক্রস-ম্যাচিং, এবং সংক্রামক রোগ পরীক্ষা (HIV, হেপাটাইটিস বি/সি, ম্যালেরিয়া ইত্যাদি) সম্পূর্ণভাবে সংশ্লিষ্ট হাসপাতাল ও চিকিৎসকের দায়িত্ব।',
     medicalDisclaimerEn:
-      'RoktoLink is a volunteer blood-donor coordination platform only—NOT a hospital, blood bank, or medical provider. Blood typing, cross-matching, and infectious disease screening (HIV, Hepatitis B/C, Malaria, etc.) are 100% the responsibility of the hospital and licensed clinicians.',
+      'RoktoHelp is a volunteer blood-donor coordination platform only—NOT a hospital, blood bank, or medical provider. Blood typing, cross-matching, and infectious disease screening (HIV, Hepatitis B/C, Malaria, etc.) are 100% the responsibility of the hospital and licensed clinicians.',
     termsAndConditions: [
-      '১. শুধুমাত্র সমন্বয় সেবা: RoktoLink কোনো চিকিৎসা পরামর্শ, রক্ত পরীক্ষা, বা ক্লিনিক্যাল সেবা দেয় না। এটি কেবল দাতা ও রোগীর পরিবারের মধ্যে যোগাযোগের মাধ্যম।',
-      '২. সম্পূর্ণ ঝুঁকি ব্যবহারকারীর: রক্তদান বা রক্তগ্রহণের পূর্বে হাসপাতালের ল্যাবে বাধ্যতামূলক স্ক্রিনিং ও ক্রস-ম্যাচিং করানো ব্যবহারকারীর নিজ দায়িত্ব। কোনো সংক্রমণ, পার্শ্বপ্রতিক্রিয়া, বিলম্ব, বা দুর্ঘটনার জন্য RoktoLink দায়ী থাকবে না।',
-      '৩. দাতার উপস্থিতির নিশ্চয়তা নেই: কোনো রক্তদাতা সময়মতো উপস্থিত হবেন বা রক্ত দিতে পারবেন—এমন কোনো গ্যারান্টি RoktoLink দেয় না। জরুরি অবস্থায় সর্বদা হাসপাতালের ব্লাড ব্যাংক ও জরুরি বিভাগে যোগাযোগ রাখুন।',
-      '৪. শূন্য আইনি দায় (Zero Liability): এই প্ল্যাটফর্ম ব্যবহারের ফলে সৃষ্ট কোনো প্রত্যক্ষ বা পরোক্ষ ক্ষতি, আঘাত, সংক্রমণ, বা প্রাণহানির জন্য RoktoLink, এর ডেভেলপার বা পরিচালকদের বিরুদ্ধে কোনো আইনি দাবি করা যাবে না।',
+      '১. শুধুমাত্র সমন্বয় সেবা: RoktoHelp কোনো চিকিৎসা পরামর্শ, রক্ত পরীক্ষা, বা ক্লিনিক্যাল সেবা দেয় না। এটি কেবল দাতা ও রোগীর পরিবারের মধ্যে যোগাযোগের মাধ্যম।',
+      '২. সম্পূর্ণ ঝুঁকি ব্যবহারকারীর: রক্তদান বা রক্তগ্রহণের পূর্বে হাসপাতালের ল্যাবে বাধ্যতামূলক স্ক্রিনিং ও ক্রস-ম্যাচিং করানো ব্যবহারকারীর নিজ দায়িত্ব। কোনো সংক্রমণ, পার্শ্বপ্রতিক্রিয়া, বিলম্ব, বা দুর্ঘটনার জন্য RoktoHelp দায়ী থাকবে না।',
+      '৩. দাতার উপস্থিতির নিশ্চয়তা নেই: কোনো রক্তদাতা সময়মতো উপস্থিত হবেন বা রক্ত দিতে পারবেন—এমন কোনো গ্যারান্টি RoktoHelp দেয় না। জরুরি অবস্থায় সর্বদা হাসপাতালের ব্লাড ব্যাংক ও জরুরি বিভাগে যোগাযোগ রাখুন।',
+      '৪. শূন্য আইনি দায় (Zero Liability): এই প্ল্যাটফর্ম ব্যবহারের ফলে সৃষ্ট কোনো প্রত্যক্ষ বা পরোক্ষ ক্ষতি, আঘাত, সংক্রমণ, বা প্রাণহানির জন্য RoktoHelp, এর ডেভেলপার বা পরিচালকদের বিরুদ্ধে কোনো আইনি দাবি করা যাবে না।',
       '৫. ২টি সতর্কবার্তায় স্থায়ী নিষেধাজ্ঞা (2-Warning Ban): রক্তদানের প্রতিশ্রুতি দিয়ে না আসা (No-Show), ভুয়া অনুরোধ, বা হয়রানির অভিযোগে "Untrust" রিপোর্ট হলে সতর্কবার্তা দেওয়া হবে এবং ২টি সতর্কবার্তার পর অ্যাকাউন্ট স্থায়ীভাবে ব্যান করা হবে।',
       '৬. বাধ্যতামূলক ইমেইল ও ফোন যাচাই: ভুয়া অ্যাকাউন্ট প্রতিরোধে নিবন্ধনের সময় বৈধ ইমেইল, ফোন নম্বর এবং ইমেইল OTP যাচাই বাধ্যতামূলক।',
     ],
     termsAndConditionsEn: [
-      '1. Coordination Only (No Medical Service): RoktoLink is strictly a volunteer coordination tool. We do not provide medical advice, blood testing, storage, or clinical care.',
+      '1. Coordination Only (No Medical Service): RoktoHelp is strictly a volunteer coordination tool. We do not provide medical advice, blood testing, storage, or clinical care.',
       '2. Assumption of Risk & Hospital Screening: Patients and families must ensure the hospital performs full blood grouping, cross-matching, and pathogen screening before transfusion. You assume 100% of all medical and personal risks.',
-      '3. No Guarantee of Availability: RoktoLink does not guarantee that any donor will respond, arrive on time, or be medically cleared by the hospital.',
-      '4. Zero Liability: Neither RoktoLink nor its developers, moderators, or volunteers shall be held liable for any injury, infection, delay, financial loss, or death arising from using this platform.',
+      '3. No Guarantee of Availability: RoktoHelp does not guarantee that any donor will respond, arrive on time, or be medically cleared by the hospital.',
+      '4. Zero Liability: Neither RoktoHelp nor its developers, moderators, or volunteers shall be held liable for any injury, infection, delay, financial loss, or death arising from using this platform.',
       '5. Trust & 2-Warning Auto-Ban Policy: Promising to donate and failing to show up, submitting fake requests, or harassing users will result in Untrust warnings. After 2 warnings, your account is automatically and permanently banned.',
       '6. Mandatory Email, Phone & OTP Verification: Valid Email, Phone Number, and Email OTP verification are required to prevent fraud and protect our community.',
     ],
@@ -49,15 +49,15 @@ function getTermsDocument(db) {
     locationGatePurpose:
       'আপনার বর্তমান অবস্থান যাচাই করা হয় নিকটস্থ হাসপাতাল খুঁজে পেতে এবং ভুয়া জরুরি আবেদন প্রতিরোধের জন্য।',
     liabilityLimitation:
-      'সর্বোচ্চ দায়সীমা শূন্য (Zero Liability): RoktoLink একটি বিনামূল্যের স্বেচ্ছাসেবী প্ল্যাটফর্ম। কোনো ধরনের ক্ষতি, বিলম্ব বা জটিলতার জন্য প্ল্যাটফর্ম কর্তৃপক্ষ কোনোভাবেই দায়ী নয়।',
+      'সর্বোচ্চ দায়সীমা শূন্য (Zero Liability): RoktoHelp একটি বিনামূল্যের স্বেচ্ছাসেবী প্ল্যাটফর্ম। কোনো ধরনের ক্ষতি, বিলম্ব বা জটিলতার জন্য প্ল্যাটফর্ম কর্তৃপক্ষ কোনোভাবেই দায়ী নয়।',
     liabilityLimitationEn:
-      'Limitation of Liability: RoktoLink is a free volunteer service. By entering, you waive all claims against RoktoLink and its creators for any direct, indirect, incidental, or consequential damages.',
+      'Limitation of Liability: RoktoHelp is a free volunteer service. By entering, you waive all claims against RoktoHelp and its creators for any direct, indirect, incidental, or consequential damages.',
   };
 }
 
 function verifyAccessLocation(db, { lat, lng, acceptedTerms, termsVersion, ip }) {
   if (!acceptedTerms) {
-    const err = new Error('RoktoLink ব্যবহার করতে শর্তাবলি ও গোপনীয়তা নীতি গ্রহণ করুন।');
+    const err = new Error('RoktoHelp ব্যবহার করতে শর্তাবলি ও গোপনীয়তা নীতি গ্রহণ করুন।');
     err.status = 400;
     throw err;
   }
@@ -130,7 +130,7 @@ function verifyAccessLocation(db, { lat, lng, acceptedTerms, termsVersion, ip })
 
 function verifyGuestAccess(db, { acceptedTerms = true, termsVersion, ip }) {
   if (!acceptedTerms) {
-    const err = new Error('RoktoLink ব্যবহার করতে শর্তাবলি ও গোপনীয়তা নীতি গ্রহণ করুন।');
+    const err = new Error('RoktoHelp ব্যবহার করতে শর্তাবলি ও গোপনীয়তা নীতি গ্রহণ করুন।');
     err.status = 400;
     throw err;
   }

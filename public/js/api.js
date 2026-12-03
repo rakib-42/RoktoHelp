@@ -1,7 +1,7 @@
 window.RaktoApi = (() => {
-  const ACCESS_KEY = 'raktolink_access_token';
-  const AUTH_KEY = 'raktolink_auth_token';
-  const GUEST_OTP_KEY = 'raktolink_guest_otp_token';
+  const ACCESS_KEY = 'roktohelp_access_token';
+  const AUTH_KEY = 'roktohelp_auth_token';
+  const GUEST_OTP_KEY = 'roktohelp_guest_otp_token';
 
   function getAccessToken() {
     return localStorage.getItem(ACCESS_KEY) || '';
@@ -45,11 +45,15 @@ window.RaktoApi = (() => {
       ...options,
       headers,
     });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(`Unexpected response from /api/v1${path} (${res.status})`);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (data.code === 'ACCESS_GATE_REQUIRED') {
         setAccessToken('');
-        document.dispatchEvent(new CustomEvent('raktolink:gate-required'));
+        document.dispatchEvent(new CustomEvent('roktohelp:gate-required'));
       }
       const err = new Error(data.error || `Request failed (${res.status})`);
       err.status = res.status;

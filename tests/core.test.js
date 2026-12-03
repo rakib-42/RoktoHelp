@@ -5,7 +5,7 @@ const { PassThrough } = require('node:stream');
 const { createApp } = require('../src/server');
 const { encryptField, decryptField, maskPhone, maskEmail } = require('../src/utils/crypto');
 const { fuzzLocation, haversineKm } = require('../src/utils/geo');
-const { COMPATIBLE_DONORS_FOR_RECIPIENT } = require('../src/config/raktolink');
+const { COMPATIBLE_DONORS_FOR_RECIPIENT } = require('../src/config/roktohelp');
 
 /**
  * In-process Express dispatcher (no TCP sockets needed).
@@ -64,7 +64,7 @@ test('Crypto & Privacy helpers encrypt PII and fuzz coordinates', () => {
   assert.equal(decryptField(enc), secretPhone);
 
   assert.equal(maskPhone(secretPhone), '+880****78');
-  assert.equal(maskEmail('tanvir@raktolink.demo'), 'ta***@raktolink.demo');
+  assert.equal(maskEmail('tanvir@roktohelp.demo'), 'ta***@roktohelp.demo');
 
   const fuzzed = fuzzLocation(23.7259, 90.3976);
   const offsetKm = haversineKm(23.7259, 90.3976, fuzzed.lat, fuzzed.lng);
@@ -118,7 +118,7 @@ test('End-to-end Gate, Privacy-safe Hospital Search, Request, One-Tap Accept & T
     const loginReq = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'nusrat@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'nusrat@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     assert.ok(loginReq.data.token);
     const authHeaders = { ...accessHeaders, Authorization: `Bearer ${loginReq.data.token}` };
@@ -213,7 +213,7 @@ test('End-to-end Gate, Privacy-safe Hospital Search, Request, One-Tap Accept & T
 
     const donorToken = require('jsonwebtoken').sign(
       { typ: 'auth', sub: String(firstAlert.donorId), tv: 1 },
-      process.env.JWT_SECRET || 'raktolink-dev-jwt-secret-change-in-production'
+      process.env.JWT_SECRET || 'roktohelp-dev-jwt-secret-change-in-production'
     );
     const donorConfRes = await apiCall(app, `/donations/${donationId}/confirm`, {
       method: 'POST',
@@ -280,7 +280,7 @@ test('Email/Phone Registration, Email OTP, Privacy Toggles, Girls Shield, Notify
     const maleLogin = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'tanvir@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'tanvir@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     const maleHeaders = { ...accessHeaders, Authorization: `Bearer ${maleLogin.data.token}` };
     await apiCall(app, '/me/profile', {
@@ -330,7 +330,7 @@ test('Email/Phone Registration, Email OTP, Privacy Toggles, Girls Shield, Notify
     const nusratLogin = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'nusrat@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'nusrat@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     const warn2 = await apiCall(app, `/donors/${ayesha.donorId}/untrust`, {
       method: 'POST',
@@ -369,21 +369,21 @@ test('Direct Notify Cooldown (max 2 / 5 min), Encrypted Chat, Post-Donation Heal
     const reqLogin = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'farhana@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'farhana@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     const reqHeaders = { ...accessHeaders, Authorization: `Bearer ${reqLogin.data.token}` };
 
     const donorLogin = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'tanvir@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'tanvir@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     const donorHeaders = { ...accessHeaders, Authorization: `Bearer ${donorLogin.data.token}` };
 
     const thirdLogin = await apiCall(app, '/auth/login', {
       method: 'POST',
       headers: accessHeaders,
-      body: { identifier: 'nusrat@raktolink.demo', password: 'Demo@Rakto2026' },
+      body: { identifier: 'nusrat@roktohelp.demo', password: 'Demo@Rakto2026' },
     });
     const thirdHeaders = { ...accessHeaders, Authorization: `Bearer ${thirdLogin.data.token}` };
 

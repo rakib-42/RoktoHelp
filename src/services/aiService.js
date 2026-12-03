@@ -1,4 +1,4 @@
-const { COMPATIBLE_DONORS_FOR_RECIPIENT } = require('../config/raktolink');
+const { COMPATIBLE_DONORS_FOR_RECIPIENT } = require('../config/roktohelp');
 
 const MEDICAL_DISCLAIMER =
   'Medical Note: This guidance is informational only. Final eligibility, blood typing, and cross-matching are always performed by the hospital blood bank doctor.';
@@ -333,10 +333,10 @@ const KNOWLEDGE_TOPICS = [
     id: 'bfs_search',
     patterns: [/bfs|radius|search|find blood|find donor/i, /সার্চ|দাতা খুঁজ/],
     answerEn: () =>
-      '**RoktoLink BFS Expanding Search:**\n' +
-      '• Search around any hospital; if no eligible donor is found within the initial radius (e.g., 5 km), RoktoLink automatically expands `+1 km` per ring up to 50 km.',
+      '**RoktoHelp BFS Expanding Search:**\n' +
+      '• Search around any hospital; if no eligible donor is found within the initial radius (e.g., 5 km), RoktoHelp automatically expands `+1 km` per ring up to 50 km.',
     answerBn: () =>
-      '**RoktoLink BFS সার্চ:**\n' +
+      '**RoktoHelp BFS সার্চ:**\n' +
       '• কাছাকাছি ব্যাসার্ধে দাতা না পেলে সিস্টেম স্বয়ংক্রিয়ভাবে `+১ কিমি` করে ৫০ কিমি পর্যন্ত দাতা খোঁজে।',
   },
   {
@@ -373,13 +373,13 @@ const KNOWLEDGE_TOPICS = [
   },
   {
     id: 'how_to_donate_platform',
-    patterns: [/how to (donate|request|register|use)|raktolink|rakto/i, /রক্তলিংক|কিভাবে রক্ত/],
+    patterns: [/how to (donate|request|register|use)|roktohelp|rakto/i, /রক্তলিংক|কিভাবে রক্ত/],
     answerEn: () =>
-      '**How to Donate or Request on RoktoLink:**\n' +
+      '**How to Donate or Request on RoktoHelp:**\n' +
       '• **To Donate:** Register as a verified donor or select an active open blood request directly on the **Home** page and click **Select & Donate**.\n' +
       '• **To Request Blood:** Open **Blood Requests**, select the hospital & blood group, and publish to notify nearby eligible donors.',
     answerBn: () =>
-      '**RoktoLink ব্যবহারের নিয়ম:**\n' +
+      '**RoktoHelp ব্যবহারের নিয়ম:**\n' +
       '• **রক্ত দিতে:** হোম পেজে থাকা সক্রিয় অনুরোধ থেকে **Select & Donate** চাপুন অথবা ডোনার হিসেবে নিবন্ধন করুন।\n' +
       '• **রক্ত চাইতে:** **Blood Requests** ট্যাবে গিয়ে হাসপাতাল ও রক্তের গ্রুপ দিয়ে অনুরোধ প্রকাশ করুন।',
   },
@@ -427,7 +427,7 @@ async function askBloodAssistant({ message, language = 'auto' }) {
             {
               role: 'system',
               content:
-                'You are RoktoBot, a concise, accurate bilingual (English & Bangla) blood donation assistant for RoktoLink in Bangladesh. CRITICAL RULE: Answer ONLY the user\'s exact question and nothing else. For example, if they ask about flu, reply ONLY with flu-related blood donation guidance — do not mention unrelated conditions, extra topics, or unrequested tips. Never diagnose diseases.',
+                'You are RoktoBot, a concise, accurate bilingual (English & Bangla) blood donation assistant for RoktoHelp in Bangladesh. CRITICAL RULE: Answer ONLY the user\'s exact question and nothing else. For example, if they ask about flu, reply ONLY with flu-related blood donation guidance — do not mention unrelated conditions, extra topics, or unrequested tips. Never diagnose diseases.',
             },
             { role: 'user', content: clean },
           ],

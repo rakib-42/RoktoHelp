@@ -1,10 +1,10 @@
 /**
- * Supabase API Adapter for RoktoLink (Cloudflare Workers / Pages static deployment).
+ * Supabase API Adapter for RoktoHelp (Cloudflare Workers / Pages static deployment).
  * Intercepts /api/v1/* calls from RaktoApi.request() when Supabase is configured,
  * routing them to Supabase Auth, PostgreSQL (RLS), RPC functions, and Cloudflare /api/v1/notify-email.
  */
 window.RaktoSupabaseApi = (() => {
-  const ACCESS_STATE_KEY = 'raktolink_gate_state';
+  const ACCESS_STATE_KEY = 'roktohelp_gate_state';
 
   function sb() {
     const client = window.RaktoSupabase?.getClient();
@@ -86,7 +86,7 @@ window.RaktoSupabaseApi = (() => {
     if (pathname === '/access/terms' && method === 'GET') {
       return {
         version: '1.0',
-        title: 'RoktoLink Terms & Medical Disclaimer',
+        title: 'RoktoHelp Terms & Medical Disclaimer',
       };
     }
 

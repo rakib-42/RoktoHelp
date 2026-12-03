@@ -3,7 +3,7 @@ export async function onRequestGet(context) {
   return new Response(
     JSON.stringify({
       ok: true,
-      service: 'RoktoLink Cloudflare Pages',
+      service: 'RoktoHelp Cloudflare Pages',
       supabaseConfigured: Boolean(context.env.SUPABASE_URL),
       emailConfigured: Boolean(context.env.RESEND_API_KEY),
       timestamp: new Date().toISOString(),

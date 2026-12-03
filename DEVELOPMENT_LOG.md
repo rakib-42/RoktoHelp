@@ -1,4 +1,4 @@
-# RoktoLink Development Log
+# RoktoHelp Development Log
 
 > This log tracks every feature, schema update, API endpoint, and UI change so any developer or future chat session can immediately understand the exact state of the project.
 
@@ -50,7 +50,7 @@
 ### 1. Database Schema & Safe Migrations (`src/db/schema.sql`, `src/db/index.js`)
 - Added `nid_hash` (unique HMAC-SHA256), `nid_enc` (AES-256-GCM), `nid_masked`, `is_verified_user`, `show_phone`, `show_email`, and `warnings_count` to `users`.
 - Added `untrust_reports` table (`reporter_id`, `donor_id`, `request_id`, `reason`, `created_at`) to track no-show / untrust reports.
-- Added `runMigrations(db)` in `src/db/index.js` so existing SQLite databases (`data/raktolink.db`) automatically receive new columns and indexes on startup without data loss.
+- Added `runMigrations(db)` in `src/db/index.js` so existing SQLite databases (`data/roktohelp.db`) automatically receive new columns and indexes on startup without data loss.
 
 ### 2. All-Bangladesh Hospitals & Zila/Upazila/Area Hierarchy (`src/db/seed.js`)
 - Expanded `AREAS_SEED` to cover all **8 Divisions**, major **Districts (Zilas)**, and **Upazilas / Areas** linked via `parent_id` for cascading selection.
