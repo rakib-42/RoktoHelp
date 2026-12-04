@@ -18,7 +18,7 @@
     <div class="gate-card animate-pop">
       <div class="gate-brand">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>RoktoHelp Safety, Terms &amp; Location Gate</span>
+        <span data-i18n="gateBrandTag">RoktoHelp Safety, Terms &amp; Location Gate</span>
         <button id="gate-lang-btn" class="pill-btn" type="button">EN | বাংলা</button>
       </div>
 
@@ -33,8 +33,8 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
           </div>
           <div>
-            <strong>Medical &amp; Zero-Liability Disclaimer</strong>
-            <span id="gate-disclaimer-text">RoktoHelp is a volunteer coordination tool only. Hospital cross-matching &amp; screening are mandatory.</span>
+            <strong data-i18n="gatePolicy1Title">Medical &amp; Zero-Liability Disclaimer</strong>
+            <span id="gate-disclaimer-text" data-i18n="gatePolicy1Body">RoktoHelp is a volunteer coordination tool only. Hospital cross-matching &amp; screening are mandatory.</span>
           </div>
         </div>
         <div class="commitment-item">
@@ -42,8 +42,8 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </div>
           <div>
-            <strong>Girls' Privacy Shield &amp; Contact Control</strong>
-            <span>Female donors' phone numbers are never shown publicly. All users can toggle phone/email visibility in Profile Settings.</span>
+            <strong data-i18n="gatePolicy2Title">Girls' Privacy Shield &amp; Contact Control</strong>
+            <span data-i18n="gatePolicy2Body">Female donors' phone numbers are never shown publicly. All users can toggle phone/email visibility in Profile Settings.</span>
           </div>
         </div>
         <div class="commitment-item">
@@ -51,14 +51,14 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
           </div>
           <div>
-            <strong>2-Warning Auto-Ban Policy</strong>
-            <span>Promising to donate and not showing up (Untrust) issues a warning. 2 warnings = automatic permanent ban.</span>
+            <strong data-i18n="gatePolicy3Title">2-Warning Auto-Ban Policy</strong>
+            <span data-i18n="gatePolicy3Body">Promising to donate and not showing up (Untrust) issues a warning. 2 warnings = automatic permanent ban.</span>
           </div>
         </div>
       </div>
 
       <details class="gate-terms-details">
-        <summary>Read Full Terms &amp; Conditions (EN / বাংলা)</summary>
+        <summary data-i18n="gateTermsSummary">Read Full Terms &amp; Conditions (EN / বাংলা)</summary>
         <div id="gate-terms-list" class="gate-terms-scroll"></div>
       </details>
 
@@ -729,9 +729,13 @@
             <p class="muted-note">Schedule planned blood needs (e.g. surgery, thalassemia, delivery) or click any date to view &amp; book.</p>
           </div>
           <div class="calendar-nav">
-            <button id="cal-prev-btn" class="btn btn-outline btn-sm" type="button" aria-label="Previous month">&larr;</button>
-            <strong id="cal-month-label" class="calendar-month-label">Month</strong>
-            <button id="cal-next-btn" class="btn btn-outline btn-sm" type="button" aria-label="Next month">&rarr;</button>
+            <button id="cal-prev-btn" class="btn btn-outline btn-sm" type="button" aria-label="Previous month">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <strong id="cal-month-label" class="calendar-month-label">December 2026</strong>
+            <button id="cal-next-btn" class="btn btn-outline btn-sm" type="button" aria-label="Next month">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
             <button id="cal-today-btn" class="btn btn-outline btn-sm" type="button">Today</button>
           </div>
         </div>
@@ -865,8 +869,9 @@
                       </select>
                     </div>
                     <div class="field">
-                      <label for="dp-last-donation">Last Donation Date</label>
-                      <input type="date" id="dp-last-donation" />
+                      <label for="dp-last-donation">Last Donation Date <span class="label-hint">(DD/MM/YYYY)</span></label>
+                      <input type="date" id="dp-last-donation" lang="en-GB" />
+                      <small id="dp-last-donation-bd" class="muted-note"></small>
                     </div>
                   </div>
 

@@ -39,13 +39,49 @@ window.RaktoSupabaseApi = (() => {
     }
     if (!authUser) return null;
 
-    const { data: userRow } = await client
+    let { data: userRow } = await client
       .from('users')
       .select('*')
       .eq('auth_uid', authUser.id)
       .maybeSingle();
 
     const meta = authUser.user_metadata || {};
+
+    if (!userRow) {
+      const fallbackName = String(meta.name || (authUser.email ? authUser.email.split('@')[0] : 'Donor')).trim();
+      const masked = fallbackName
+        .split(/\s+/)
+        .map((p) => (p.length <= 1 ? p : p[0] + '*'.repeat(Math.min(p.length - 1, 4))))
+        .join(' ');
+      const { data: upserted } = await client
+        .from('users')
+        .upsert(
+          {
+            auth_uid: authUser.id,
+            name: fallbackName,
+            name_masked: masked || 'D****',
+            email: authUser.email || null,
+            phone: meta.phone ? String(meta.phone).trim() || null : null,
+            email_verified_at: authUser.email_confirmed_at || null,
+            is_verified_user: Boolean(authUser.email_confirmed_at),
+            show_phone: meta.show_phone !== false,
+            preferred_language: meta.preferred_language === 'bn' ? 'bn' : 'en',
+          },
+          { onConflict: 'auth_uid' }
+        )
+        .select('*')
+        .maybeSingle();
+      if (upserted) {
+        userRow = upserted;
+      } else {
+        const { data: retryRow } = await client.from('users').select('*').eq('auth_uid', authUser.id).maybeSingle();
+        userRow = retryRow || null;
+      }
+      if (userRow?.id) {
+        await client.from('requesters').upsert({ user_id: userRow.id }, { onConflict: 'user_id' }).catch(() => null);
+      }
+    }
+
     let rawDonor = null;
     let isAdmin = false;
 
@@ -60,8 +96,12 @@ window.RaktoSupabaseApi = (() => {
 
     const isVerified = Boolean(authUser.email_confirmed_at || userRow?.is_verified_user);
     const lastDon = rawDonor?.last_donation_date || null;
-    const daysSince = lastDon ? Math.floor((Date.now() - new Date(lastDon).getTime()) / 86400000) : null;
+    const daysSince = lastDon ? Math.floor((Date.now() - new Date(`${lastDon}T00:00:00`).getTime()) / 86400000) : null;
     const eligible = daysSince === null || daysSince >= 90;
+    const nextEligibleDate =
+      lastDon && !eligible
+        ? new Date(new Date(`${lastDon}T00:00:00`).getTime() + 90 * 86400000).toISOString().slice(0, 10)
+        : null;
 
     const donor = rawDonor
       ? {
@@ -71,7 +111,7 @@ window.RaktoSupabaseApi = (() => {
           areaId: rawDonor.area_id,
           areaParentId: null,
           areaName: rawDonor.manual_location || 'Bangladesh',
-          availabilityStatus: rawDonor.availability_status || 'available',
+          availabilityStatus: !eligible ? 'unavailable' : rawDonor.availability_status || 'available',
           lastDonationDate: lastDon,
           quietHoursStart: rawDonor.quiet_hours_start || '',
           quietHoursEnd: rawDonor.quiet_hours_end || '',
@@ -79,7 +119,7 @@ window.RaktoSupabaseApi = (() => {
           latFuzzed: rawDonor.lat_fuzzed,
           lngFuzzed: rawDonor.lng_fuzzed,
           successfulDonations: rawDonor.successful_donations || 0,
-          eligibility: { eligible, daysSince },
+          eligibility: { eligible, daysSince, nextEligibleDate },
         }
       : meta.blood_group
         ? {
@@ -327,11 +367,18 @@ window.RaktoSupabaseApi = (() => {
       }
 
       if (Object.keys(userUpdates).length > 0) {
-        const { error } = await client.from('users').update(userUpdates).eq('id', user.id);
+        const query = Number.isFinite(Number(user.id))
+          ? client.from('users').update(userUpdates).eq('id', Number(user.id))
+          : client.from('users').update(userUpdates).eq('auth_uid', user.auth_uid);
+        const { error } = await query;
         if (error) throw new Error(error.message);
       }
 
       if (body.donorProfile || body.bloodGroup) {
+        const numericUserId = Number(user.id);
+        if (!Number.isFinite(numericUserId)) {
+          throw new Error('User profile is still syncing. Please sign out and sign in again.');
+        }
         const dp = body.donorProfile || {};
         const requestedAreaId = Number(dp.areaId || body.areaId || user.donor?.area_id || 1);
         let safeAreaId = requestedAreaId;
@@ -351,17 +398,24 @@ window.RaktoSupabaseApi = (() => {
           safeAreaId = firstArea?.id || 1;
         }
 
+        const nextLastDon = dp.lastDonationDate || dp.lastDonatedAt || body.lastDonationDate || user.donor?.last_donation_date || null;
+        const nextDaysSince = nextLastDon ? Math.floor((Date.now() - new Date(`${nextLastDon}T00:00:00`).getTime()) / 86400000) : null;
+        const isResting = nextDaysSince !== null && nextDaysSince < 90;
+        const requestedStatus = dp.availabilityStatus || body.availabilityStatus || (dp.isAvailable === false ? 'unavailable' : 'available');
+
         const donorPayload = {
-          user_id: user.id,
+          user_id: numericUserId,
           blood_group: dp.bloodGroup || body.bloodGroup || user.donor?.blood_group || 'O+',
           date_of_birth: dp.dateOfBirth || user.donor?.date_of_birth || '1998-01-01',
           gender: dp.gender || body.gender || user.donor?.gender || 'male',
-          availability_status: dp.availabilityStatus || body.availabilityStatus || (dp.isAvailable === false ? 'unavailable' : 'available'),
+          availability_status: isResting ? 'unavailable' : requestedStatus,
           area_id: safeAreaId,
           manual_location: dp.manualLocation ?? pickedStatic?.name ?? user.donor?.manual_location ?? null,
           lat_fuzzed: areaLat,
           lng_fuzzed: areaLng,
-          last_donation_date: dp.lastDonationDate || dp.lastDonatedAt || body.lastDonationDate || user.donor?.last_donation_date || null,
+          last_donation_date: nextLastDon,
+          quiet_hours_start: dp.quietHoursStart ?? body.quietHoursStart ?? user.donor?.quiet_hours_start ?? null,
+          quiet_hours_end: dp.quietHoursEnd ?? body.quietHoursEnd ?? user.donor?.quiet_hours_end ?? null,
           hidden_from_search: dp.hiddenFromSearch !== undefined ? Boolean(dp.hiddenFromSearch) : Boolean(body.hiddenFromSearch ?? user.donor?.hidden_from_search),
         };
         const { error } = await client.from('donors').upsert(donorPayload, { onConflict: 'user_id' });
@@ -481,7 +535,8 @@ window.RaktoSupabaseApi = (() => {
         p_radius_km: radiusKm,
       });
       if (error) throw new Error(error.message);
-      return { donors: data || [] };
+      const list = data || [];
+      return { donors: list, count: list.length };
     }
 
     const notifyMatch = pathname.match(/^\/donors\/(\d+)\/notify$/);
@@ -526,7 +581,7 @@ window.RaktoSupabaseApi = (() => {
       const { data, error } = await client
         .from('blood_requests')
         .select('*, hospitals(id, name, address)')
-        .eq('requester_user_id', user.id)
+        .eq('requester_id', Number(user.id))
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
       return { requests: data || [] };
@@ -534,31 +589,65 @@ window.RaktoSupabaseApi = (() => {
 
     if (pathname === '/requests/calendar' && method === 'GET') {
       const month = query.get('month') || new Date().toISOString().slice(0, 7);
+      const [y, m] = month.split('-').map(Number);
+      const startIso = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0)).toISOString();
+      const endIso = new Date(Date.UTC(y, m, 0, 23, 59, 59)).toISOString();
       const { data, error } = await client
         .from('blood_requests')
-        .select('*, hospitals(id, name)')
-        .eq('is_scheduled', true)
-        .gte('needed_by_date', `${month}-01`)
-        .lte('needed_by_date', `${month}-31`)
-        .order('needed_by_date', { ascending: true });
+        .select('id, blood_group, units_needed, urgency, needed_by, location_label, status, hospitals(id, name)')
+        .in('status', ['open', 'filled', 'completed'])
+        .gte('needed_by', startIso)
+        .lte('needed_by', endIso)
+        .order('needed_by', { ascending: true });
       if (error) throw new Error(error.message);
-      return { requests: data || [] };
+      const bookings = (data || []).map((r) => ({
+        id: r.id,
+        bloodGroup: r.blood_group,
+        unitsNeeded: r.units_needed,
+        urgency: r.urgency,
+        neededBy: r.needed_by,
+        locationLabel: r.hospitals?.name || r.location_label || 'Hospital',
+        status: r.status,
+      }));
+      return { bookings };
     }
 
     if (pathname === '/requests' && method === 'POST') {
       const user = await requireAppUser();
+      const numericUserId = Number(user.id);
+      if (!Number.isFinite(numericUserId)) {
+        throw new Error('User profile is still syncing. Please sign out and sign in again.');
+      }
+      await client.from('requesters').upsert({ user_id: numericUserId }, { onConflict: 'user_id' }).catch(() => null);
+
+      const hospId = body.hospitalId ? Number(body.hospitalId) : null;
+      let hospInfo = null;
+      if (hospId) {
+        const { data: hRow } = await client.from('hospitals').select('id, name, lat, lng').eq('id', hospId).maybeSingle();
+        hospInfo = hRow || null;
+      }
+
+      const rawUrgency = String(body.urgency || body.urgencyLevel || 'urgent').toLowerCase();
+      const urgency = ['critical', 'urgent', 'planned'].includes(rawUrgency) ? rawUrgency : 'urgent';
+      const neededBy = body.neededBy || body.neededByDate || new Date(Date.now() + 2 * 3600000).toISOString();
+
       const payload = {
-        requester_user_id: user.id,
+        requester_id: numericUserId,
+        hospital_id: hospInfo?.id || null,
+        lat: Number(hospInfo?.lat ?? body.lat ?? 23.8103),
+        lng: Number(hospInfo?.lng ?? body.lng ?? 90.4125),
+        location_label: body.locationLabel || hospInfo?.name || 'Bangladesh Hospital',
         blood_group: body.bloodGroup || 'O+',
-        units_needed: Number(body.unitsNeeded || 1),
-        urgency_level: body.urgencyLevel || 'urgent',
-        hospital_id: body.hospitalId ? Number(body.hospitalId) : null,
-        lat: Number(body.lat || 23.8103),
-        lng: Number(body.lng || 90.4125),
-        patient_note: body.patientNote || '',
-        is_scheduled: Boolean(body.neededByDate),
-        needed_by_date: body.neededByDate || null,
+        units_needed: Math.min(10, Math.max(1, Number(body.unitsNeeded || 1))),
+        urgency,
+        needed_by: neededBy,
+        contact_name: String(body.contactName || user.name || 'Patient Family').trim(),
+        contact_phone: String(body.contactPhone || user.phone || '01700000000').trim(),
+        note: String(body.note || body.patientNote || '').trim(),
+        alert_mode: ['best_n', 'selected', 'all_eligible'].includes(body.alertMode) ? body.alertMode : 'best_n',
+        request_fingerprint: crypto.randomUUID(),
         status: 'open',
+        published_at: new Date().toISOString(),
       };
       const { data, error } = await client
         .from('blood_requests')

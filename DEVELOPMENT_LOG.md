@@ -164,3 +164,19 @@
 ### 6. Verification
 - `node scripts/build-pages.js`: passed cleanly.
 - `node --test tests/*.test.js`: **15/15** tests passing (`core.test.js`, `features.test.js`, `worker.test.js`).
+
+### 7. UI, Localization, Schema & Eligibility Fixes (Issues 1–17)
+- **Entry Gate BN Translations** (`public/index.html`, `public/js/i18n.js`): Added `data-i18n` keys for all 3 safety policy cards, brand tag, terms summary, and guest button in both EN and বাংলা.
+- **Ticker ECG Readability** (`public/css/styles.css`): Lowered `.ticker-ecg-layer` opacity to `0.16` and elevated `.ticker-inner` (`z-index: 2`) so the ECG line never obscures broadcast text or badges.
+- **GPS Verified Pill & Stats** (`public/js/app.js`): Replaced redundant `"✓ GPS Verified: Verified Area"` with `"✓ GPS Verified"` or `"✓ GPS: <Area>"`, and ensured `#stat-hospitals` reflects `Math.max(stats.verifiedHospitals, state.hospitals.length)`.
+- **Search UI & Donor Card Checkbox** (`public/css/styles.css`, `public/js/app.js`, `public/js/supabase-api.js`): Reset checkbox borders/padding on `.toggle-chip input`, aligned `.search-grid-enhanced` at top (`align-items: start`), and fixed `undefined found` badge by returning `count` in `supabase-api.js` and falling back to `donors.length` in `app.js`.
+- **Blood Request Schema & Calendar/Tracking** (`public/js/supabase-api.js`, `public/js/app.js`, `public/index.html`, `public/css/styles.css`):
+  - Fixed `/requests` POST, `/requests/mine`, and `/requests/calendar` to use exact Supabase columns (`requester_id`, `urgency`, `needed_by`, `note`, `contact_name`, `contact_phone`, `request_fingerprint`) instead of non-existent `is_scheduled`/`requester_user_id`/`needed_by_date`.
+  - Fixed `loadBookingCalendar()` to always render the month label and grid even on empty/error responses, and replaced calendar nav arrows with explicit left/right SVG chevrons.
+  - Added `"No active requests to track yet"` placeholder in `#tracking-request-select`.
+  - Dimmed date/time pickers and disabled time input in `ASAP (No date)` mode while hiding the redundant ASAP summary pill; clicking a dimmed picker switches out of ASAP mode.
+  - Shortened `#req-hospital-text` display to `hosp.name` with `text-overflow: ellipsis` so long hospital names don't clip mid-word.
+- **Profile Save UUID Fix, DD/MM/YYYY & 90-Day Eligibility** (`public/js/supabase-api.js`, `public/js/app.js`, `public/index.html`):
+  - Auto-synced missing `public.users` + `public.requesters` rows in `getCurrentAppUser()` so `user.id` is always a numeric `BIGINT` (fixing `invalid input syntax for type bigint` UUID errors on profile save and request publish).
+  - Added `lang="en-GB"` + live `DD/MM/YYYY` helper text (`#dp-last-donation-bd`) and enforced the 90-day recovery rule client- and server-side (`Resting (X/90d)` + `unavailable` availability lock during recovery).
+  - Added clean empty-state cards for `#donor-alerts-list` and `#donor-notifications-list` with `.catch()` resilience.

@@ -516,7 +516,11 @@ body.dark-duty .theme-moon { color: #fde047; opacity: 1; }
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.62;
+  opacity: 0.16;
+}
+.ticker-inner {
+  position: relative;
+  z-index: 2;
 }
 
 .ticker-ecg-track {
@@ -1019,7 +1023,10 @@ body.dark-duty .theme-moon { color: #fde047; opacity: 1; }
   display: grid;
   grid-template-columns: 1.6fr 1fr 1fr 150px auto;
   gap: 12px;
-  align-items: end;
+  align-items: start;
+}
+.search-grid-enhanced .search-cta {
+  padding-top: 23px;
 }
 .mt-6 { margin-top: 6px; }
 
@@ -1357,7 +1364,19 @@ input[type="range"] { accent-color: var(--vital-red); cursor: pointer; }
   font-weight: 600;
   cursor: pointer;
 }
-.toggle-chip input { width: 18px; height: 18px; accent-color: var(--emerald); }
+.toggle-chip input {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--emerald);
+  flex-shrink: 0;
+  cursor: pointer;
+}
 
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
 .form-stack { display: grid; gap: 13px; }
@@ -2364,16 +2383,19 @@ input[type="range"] { accent-color: var(--vital-red); cursor: pointer; }
   flex-shrink: 0;
   pointer-events: none;
 }
-.hospital-input-wrap input[type="text"] {
-  flex: 1;
+.hospital-input-wrap input[type="text"],
+.hospital-input-wrap input[type="text"]:focus {
+  flex: 1 1 auto;
   min-width: 0;
+  width: 100%;
   border: none !important;
   background: transparent !important;
   box-shadow: none !important;
-  padding: 10px 8px;
-  font-size: 0.92rem;
+  padding: 10px 6px;
+  font-size: 0.9rem;
   color: var(--ink);
   outline: none;
+  text-overflow: ellipsis;
 }
 .hospital-clear-btn,
 .hospital-toggle-btn {
@@ -2538,6 +2560,13 @@ input[type="range"] { accent-color: var(--vital-red); cursor: pointer; }
 .picker-field:focus-within {
   border-color: var(--emerald);
   box-shadow: 0 0 0 3px rgba(20, 89, 77, 0.15);
+}
+.picker-field.is-asap-dimmed {
+  opacity: 0.52;
+  background: var(--surface-soft);
+}
+.picker-field.is-asap-dimmed input:disabled {
+  cursor: pointer;
 }
 .picker-icon {
   display: inline-flex;

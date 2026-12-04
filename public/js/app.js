@@ -198,7 +198,13 @@
 
   function showVerifiedPill(areaLabel, isGuest = false) {
     const pill = document.getElementById('verified-location-pill');
-    pill.textContent = isGuest ? 'Guest Mode (No Location)' : `✓ GPS Verified: ${areaLabel || 'Active'}`;
+    const clean = String(areaLabel || '').trim();
+    const isPlaceholder = !clean || /^(verified area|verified|active)$/i.test(clean);
+    pill.textContent = isGuest
+      ? 'Guest Mode (No Location)'
+      : isPlaceholder
+        ? '✓ GPS Verified'
+        : `✓ GPS: ${clean}`;
     pill.classList.remove('hidden');
   }
 
@@ -342,7 +348,10 @@
 
     const stats = statsRes.status === 'fulfilled' && statsRes.value ? statsRes.value : {};
     document.getElementById('stat-donors').textContent = stats.activeDonors ?? stats.totalDonors ?? 0;
-    document.getElementById('stat-hospitals').textContent = stats.verifiedHospitals ?? state.hospitals.length ?? 0;
+    document.getElementById('stat-hospitals').textContent = Math.max(
+      Number(stats.verifiedHospitals || 0),
+      state.hospitals.length || 0
+    );
     document.getElementById('stat-accept-time').textContent = `${stats.avgTimeToAcceptMinutes ?? 8}m`;
 
     await refreshCurrentUser().catch(() => null);
@@ -1000,9 +1009,10 @@
     const data = await window.RaktoApi.request(`/donors/search?${params.toString()}`);
     window.RaktoMap.renderSearchResults(data);
 
+    const foundCount = data.count ?? (Array.isArray(data.donors) ? data.donors.length : 0);
     document.getElementById('results-count-badge').textContent = data.bfsExpanded
-      ? `${data.count} found (BFS ${data.initialRadiusKm}→${data.radiusKm} km)`
-      : `${data.count} found`;
+      ? `${foundCount} found (BFS ${data.initialRadiusKm}→${data.radiusKm} km)`
+      : `${foundCount} found`;
     if (!data.donors.length) {
       listEl.innerHTML = '<div class="muted-note">No donors matched inside this radius. Try widening the radius slider or enabling compatible blood groups.</div>';
       return;
@@ -1208,10 +1218,10 @@
         localByDate[key].push(b);
       });
       state.calendarBookingsByDate = localByDate;
-      renderBookingCalendar();
     } catch {
-      grid.innerHTML = '<p class="muted-note">Could not load booking calendar.</p>';
+      state.calendarBookingsByDate = {};
     }
+    renderBookingCalendar();
   }
 
   function renderBookingCalendar() {
@@ -1323,6 +1333,15 @@
       const targetId = current && merged.has(Number(current)) ? current : select.options[0].value;
       select.value = targetId;
       await loadTrackingDetail(Number(targetId));
+    } else {
+      const emptyOpt = new Option('No active requests to track yet', '');
+      emptyOpt.disabled = true;
+      emptyOpt.selected = true;
+      select.add(emptyOpt);
+      const box = document.getElementById('tracking-detail-card');
+      if (box) {
+        box.innerHTML = '<p class="muted-note">No active blood requests found. Publish a request on the left to track live donor responses here.</p>';
+      }
     }
   }
 
@@ -1438,9 +1457,26 @@
     content.classList.remove('hidden');
 
     const d = state.user.donor;
+    const calcEligibility = (lastDonDate) => {
+      if (!lastDonDate) return { eligible: true, daysSince: null, nextEligibleDate: null };
+      const parsed = new Date(`${lastDonDate}T00:00:00`);
+      if (Number.isNaN(parsed.getTime())) return { eligible: true, daysSince: null, nextEligibleDate: null };
+      const daysSince = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86400000));
+      const eligible = daysSince >= 90;
+      const nextDt = new Date(parsed.getTime() + 90 * 86400000);
+      return { eligible, daysSince, nextEligibleDate: nextDt.toISOString().slice(0, 10) };
+    };
+    const formatBdDate = (isoDate) => {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+      const [y, m, day] = isoDate.split('-');
+      return `${day}/${m}/${y}`;
+    };
+    const elig = d.lastDonationDate ? calcEligibility(d.lastDonationDate) : d.eligibility;
+    const effectiveStatus = !elig.eligible ? 'unavailable' : d.availabilityStatus;
+
     document.getElementById('donor-summary-cards').innerHTML = `
       <div class="stat-card"><small>Verification</small><strong style="color:${state.user.isVerifiedUser ? 'var(--green)' : 'var(--amber)'}">${state.user.isVerifiedUser ? '✓ Verified' : 'Pending OTP'}</strong></div>
-      <div class="stat-card"><small>Eligibility</small><strong style="color:${d.eligibility.eligible ? 'var(--green)' : 'var(--amber)'}">${d.eligibility.eligible ? 'Eligible' : 'Resting'}</strong></div>
+      <div class="stat-card"><small>Eligibility</small><strong style="color:${elig.eligible ? 'var(--green)' : 'var(--amber)'}">${elig.eligible ? 'Eligible' : `Resting (${elig.daysSince}/90d)`}</strong></div>
       <div class="stat-card"><small>Blood &amp; Donations</small><strong>${esc(d.bloodGroup)} (${d.successfulDonations})</strong></div>
       <div class="stat-card"><small>Trust Warnings</small><strong style="color:${state.user.warningsCount > 0 ? 'var(--crimson)' : 'var(--green)'}">${state.user.warningsCount || 0} / 2</strong></div>
     `;
@@ -1452,8 +1488,33 @@
       document.getElementById('dp-zila').dispatchEvent(new Event('change'));
     }
     document.getElementById('dp-upazila').value = String(d.areaId);
-    document.getElementById('dp-availability').value = d.availabilityStatus;
-    document.getElementById('dp-last-donation').value = d.lastDonationDate || '';
+    const availEl = document.getElementById('dp-availability');
+    availEl.value = effectiveStatus;
+    availEl.disabled = !elig.eligible;
+    const lastDonInput = document.getElementById('dp-last-donation');
+    const lastDonBdEl = document.getElementById('dp-last-donation-bd');
+    lastDonInput.value = d.lastDonationDate || '';
+    const updateLastDonHint = (val) => {
+      const eInfo = calcEligibility(val);
+      if (availEl) {
+        if (!eInfo.eligible) {
+          availEl.value = 'unavailable';
+          availEl.disabled = true;
+        } else {
+          availEl.disabled = false;
+        }
+      }
+      if (!lastDonBdEl) return;
+      if (!val) {
+        lastDonBdEl.textContent = 'Format: DD/MM/YYYY (Leave blank if never donated)';
+      } else if (!eInfo.eligible) {
+        lastDonBdEl.textContent = `${formatBdDate(val)} • ${eInfo.daysSince} days ago (Resting: ${90 - eInfo.daysSince}d left until ${formatBdDate(eInfo.nextEligibleDate)})`;
+      } else {
+        lastDonBdEl.textContent = `${formatBdDate(val)} • ${eInfo.daysSince} days ago (90+ days recovered — Eligible)`;
+      }
+    };
+    updateLastDonHint(lastDonInput.value);
+    lastDonInput.onchange = () => updateLastDonHint(lastDonInput.value);
     document.getElementById('dp-quiet-start').value = d.quietHoursStart || '';
     document.getElementById('dp-quiet-end').value = d.quietHoursEnd || '';
     document.getElementById('dp-show-phone').checked = Boolean(state.user.showPhone);
@@ -1462,14 +1523,14 @@
     document.getElementById('dp-girls-shield-note').classList.toggle('hidden', d.gender !== 'female');
 
     const [{ alerts }, { donations, penalties }, { notifications }] = await Promise.all([
-      window.RaktoApi.request('/donor/alerts'),
-      window.RaktoApi.request('/donor/history'),
-      window.RaktoApi.request('/donor/notifications'),
+      window.RaktoApi.request('/donor/alerts').catch(() => ({ alerts: [] })),
+      window.RaktoApi.request('/donor/history').catch(() => ({ donations: [], penalties: [] })),
+      window.RaktoApi.request('/donor/notifications').catch(() => ({ notifications: [] })),
     ]);
 
     const alertsEl = document.getElementById('donor-alerts-list');
-    alertsEl.innerHTML = !alerts.length
-      ? '<p class="muted-note">No nearby blood alerts in your inbox right now.</p>'
+    alertsEl.innerHTML = !(alerts && alerts.length)
+      ? '<div class="empty-state-box"><p class="muted-note">No active blood alerts in your area right now. Whenever a nearby patient needs your blood group, it will appear here.</p></div>'
       : alerts
           .map(
             (a) => `
@@ -1533,7 +1594,7 @@
     const notifEl = document.getElementById('donor-notifications-list');
     if (notifEl) {
       notifEl.innerHTML = !(notifications && notifications.length)
-        ? '<p class="muted-note">No health advice or alert notifications yet.</p>'
+        ? '<div class="notif-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><strong>Automated Post-Donation Recovery Care</strong><span class="badge">STANDBY</span></div><p class="muted-note" style="margin:6px 0 0;">No health advice mails yet. After your next confirmed donation, recovery &amp; iron-rich nutrition guidance will be delivered here automatically.</p></div>'
         : notifications
             .map(
               (n) => `
@@ -2611,7 +2672,8 @@
 
     const hosp = state.hospitals.find((h) => String(h.id) === String(select.value));
     if (hosp) {
-      textInput.value = `${hosp.name} — ${hosp.area_name}`;
+      textInput.value = hosp.name;
+      textInput.title = `${hosp.name} — ${hosp.area_name}`;
       clearBtn?.classList.remove('hidden');
       if (badge) {
         badge.innerHTML = `<span class="hospital-pill-dot"></span><span>Selected: <strong>${esc(hosp.name)}</strong> (${esc(hosp.area_name)})</span>`;
@@ -2793,12 +2855,21 @@
         btn.classList.toggle('is-active', Boolean(tVal && preset === tVal));
       });
 
+      const datePickerField = dateInput?.closest('.picker-field');
+      const timePickerField = timeInput?.closest('.picker-field');
+      const isAsap = !dVal;
+      if (datePickerField) datePickerField.classList.toggle('is-asap-dimmed', isAsap);
+      if (timePickerField) timePickerField.classList.toggle('is-asap-dimmed', isAsap);
+      if (timeInput) timeInput.disabled = isAsap;
+
       if (!summaryEl) return;
-      if (!dVal) {
+      if (isAsap) {
         summaryEl.textContent = 'ASAP — Immediate Emergency Dispatch';
         summaryEl.classList.remove('is-scheduled');
+        summaryEl.classList.add('hidden');
         return;
       }
+      summaryEl.classList.remove('hidden');
       const dateLabel =
         dVal === todayStr
           ? 'Today'
@@ -2833,6 +2904,13 @@
 
       wrapper.addEventListener('click', (e) => {
         if (e.target !== input) e.preventDefault();
+        if (input.disabled) {
+          input.disabled = false;
+          if (dateInput && !dateInput.value) {
+            dateInput.value = localIsoDate(0);
+            updateSummaryAndChips();
+          }
+        }
         openNativePicker();
       });
       wrapper.addEventListener('keydown', (e) => {

@@ -9,12 +9,24 @@ window.ROKTOHELP_I18N = {
     navAdmin: 'Admin',
     navAuth: 'Sign In',
     tickerLabel: 'LIVE EMERGENCY BROADCAST',
+    gateBrandTag: 'RoktoHelp Safety, Terms & Location Gate',
     gateTitle: 'Verify Your Location & Safety Terms',
     gateLead:
       'To protect donor privacy, prevent fake emergency requests, and map nearby hospitals across Bangladesh, please verify your location and accept our clear Terms & Medical Disclaimer.',
+    gatePolicy1Title: 'Medical & Zero-Liability Disclaimer',
+    gatePolicy1Body:
+      'RoktoHelp is a volunteer coordination tool only. Hospital cross-matching & screening are mandatory.',
+    gatePolicy2Title: "Girls' Privacy Shield & Contact Control",
+    gatePolicy2Body:
+      "Female donors' phone numbers are never shown publicly. All users can toggle phone/email visibility in Profile Settings.",
+    gatePolicy3Title: '2-Warning Auto-Ban Policy',
+    gatePolicy3Body:
+      'Promising to donate and not showing up (Untrust) issues a warning. 2 warnings = automatic permanent ban.',
+    gateTermsSummary: 'Read Full Terms & Conditions (EN / বাংলা)',
     gateAcceptLabel:
       'I have read and agree to the RoktoHelp Terms & Conditions (Zero Liability, 2-Warning Ban Policy), Privacy Policy, and Medical Disclaimer.',
     gateVerifyBtn: 'Verify Current Location & Enter RoktoHelp',
+    gateGuestBtn: 'Continue as Guest (No Location & No Login)',
     heroBadge: 'RoktoHelp Live Blood Network',
     heroTitle: 'One Drop of Blood, One Heartbeat of Life',
     heroSub:
@@ -72,12 +84,24 @@ window.ROKTOHELP_I18N = {
     navAdmin: 'অ্যাডমিন',
     navAuth: 'লগইন / নিবন্ধন',
     tickerLabel: 'লাইভ জরুরি সম্প্রচার',
+    gateBrandTag: 'রক্তোহেল্প নিরাপত্তা, শর্তাবলি ও অবস্থান গেট',
     gateTitle: 'আপনার অবস্থান ও সুরক্ষা শর্তাবলি যাচাই করুন',
     gateLead:
       'রক্তদাতাদের গোপনীয়তা রক্ষা, ভুয়া অনুরোধ প্রতিরোধ এবং বাংলাদেশের নিকটস্থ হাসপাতালগুলো মানচিত্রে দেখাতে অনুগ্রহ করে অবস্থান যাচাই করুন ও শর্তাবলি গ্রহণ করুন।',
+    gatePolicy1Title: 'চিকিৎসা ও শূন্য-দায়সীমা সতর্কবার্তা',
+    gatePolicy1Body:
+      'রক্তোহেল্প শুধুমাত্র একটি স্বেচ্ছাসেবী সমন্বয় মাধ্যম। হাসপাতালে রক্তের ক্রস-ম্যাচিং ও স্ক্রিনিং বাধ্যতামূলক।',
+    gatePolicy2Title: 'নারী রক্তদাতা সুরক্ষা ও যোগাযোগ নিয়ন্ত্রণ',
+    gatePolicy2Body:
+      'নারী রক্তদাতাদের ফোন নম্বর কখনোই প্রকাশ্যে দেখানো হয় না। সবাই প্রোফাইল সেটিংস থেকে ফোন/ইমেইল দৃশ্যমানতা নিয়ন্ত্রণ করতে পারেন।',
+    gatePolicy3Title: '২-সতর্কবার্তা অটো-ব্যান নীতি',
+    gatePolicy3Body:
+      'রক্তদানের প্রতিশ্রুতি দিয়ে উপস্থিত না হলে (Untrust) সতর্কবার্তা দেওয়া হয়। ২টি সতর্কবার্তা পেলে অ্যাকাউন্ট স্বয়ংক্রিয়ভাবে স্থায়ীভাবে বন্ধ হয়।',
+    gateTermsSummary: 'সম্পূর্ণ শর্তাবলি পড়ুন (EN / বাংলা)',
     gateAcceptLabel:
       'আমি রক্তোহেল্পের শর্তাবলি (শূন্য দায়সীমা, ২টি সতর্কবার্তায় ব্যান নীতি), গোপনীয়তা নীতি এবং চিকিৎসা সতর্কবার্তা পড়েছি ও সম্মতি দিচ্ছি।',
     gateVerifyBtn: 'বর্তমান অবস্থান যাচাই করে প্রবেশ করুন',
+    gateGuestBtn: 'অতিথি হিসেবে প্রবেশ করুন (অবস্থান ও লগইন ছাড়া)',
     heroBadge: 'রক্তোহেল্প লাইভ রক্তদান নেটওয়ার্ক',
     heroTitle: 'এক ফোঁটা রক্ত, একটি জীবনের স্পন্দন',
     heroSub:
