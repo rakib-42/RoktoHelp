@@ -180,3 +180,6 @@
   - Auto-synced missing `public.users` + `public.requesters` rows in `getCurrentAppUser()` so `user.id` is always a numeric `BIGINT` (fixing `invalid input syntax for type bigint` UUID errors on profile save and request publish).
   - Added `lang="en-GB"` + live `DD/MM/YYYY` helper text (`#dp-last-donation-bd`) and enforced the 90-day recovery rule client- and server-side (`Resting (X/90d)` + `unavailable` availability lock during recovery).
   - Added clean empty-state cards for `#donor-alerts-list` and `#donor-notifications-list` with `.catch()` resilience.
+- **Signed-In Session, Profile Hub & Home Donor Panel Fix** (`public/js/supabase-api.js`, `public/js/app.js`):
+  - Always syncs Supabase Auth session token in `refreshCurrentUser()` instead of relying on stale `localStorage` tokens.
+  - Populates a default `donor` object in `getCurrentAppUser()` and updates `loadDonorHub()` / `updateAuthUi()` so signed-in users never see the `"Sign in to Access Your Profile & Donor Hub"` prompt or `"Register as a Donor"` pitch on the home page.

@@ -491,9 +491,16 @@
   }
 
   async function refreshCurrentUser() {
-    if (window.RaktoSupabase?.isSupabaseMode() && !window.RaktoApi.getAuthToken()) {
+    if (window.RaktoSupabase?.isSupabaseMode()) {
       const sbToken = await window.RaktoSupabase.getAccessToken().catch(() => '');
-      if (sbToken) window.RaktoApi.setAuthToken(sbToken);
+      if (sbToken) {
+        window.RaktoApi.setAuthToken(sbToken);
+      } else {
+        window.RaktoApi.setAuthToken('');
+        state.user = null;
+        updateAuthUi();
+        return;
+      }
     }
     if (!window.RaktoApi.getAuthToken()) {
       state.user = null;
@@ -551,7 +558,7 @@
       if (signInGate) signInGate.classList.add('hidden');
       if (listEl) listEl.classList.remove('hidden');
 
-      const isDonor = Boolean(state.user.roles?.donor && state.user.donor);
+      const isDonor = Boolean(state.user.roles?.donor || state.user.donor);
       if (registerPitch) registerPitch.classList.toggle('hidden', isDonor);
       if (activeDonatePanel) activeDonatePanel.classList.toggle('hidden', !isDonor);
       if (heroDonorBgBadge) {
@@ -1448,7 +1455,7 @@
   async function loadDonorHub() {
     const prompt = document.getElementById('donor-auth-prompt');
     const content = document.getElementById('donor-dashboard-content');
-    if (!state.user || !state.user.donor) {
+    if (!state.user) {
       prompt.classList.remove('hidden');
       content.classList.add('hidden');
       return;
@@ -1456,7 +1463,19 @@
     prompt.classList.add('hidden');
     content.classList.remove('hidden');
 
-    const d = state.user.donor;
+    const d = state.user.donor || {
+      bloodGroup: 'O+',
+      gender: 'male',
+      areaId: 1,
+      areaParentId: null,
+      availabilityStatus: 'available',
+      lastDonationDate: '',
+      quietHoursStart: '',
+      quietHoursEnd: '',
+      hiddenFromSearch: false,
+      successfulDonations: 0,
+      eligibility: { eligible: true, daysSince: null, nextEligibleDate: null },
+    };
     const calcEligibility = (lastDonDate) => {
       if (!lastDonDate) return { eligible: true, daysSince: null, nextEligibleDate: null };
       const parsed = new Date(`${lastDonDate}T00:00:00`);

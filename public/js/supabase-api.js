@@ -53,27 +53,30 @@ window.RaktoSupabaseApi = (() => {
         .split(/\s+/)
         .map((p) => (p.length <= 1 ? p : p[0] + '*'.repeat(Math.min(p.length - 1, 4))))
         .join(' ');
-      const { data: upserted } = await client
-        .from('users')
-        .upsert(
-          {
-            auth_uid: authUser.id,
-            name: fallbackName,
-            name_masked: masked || 'D****',
-            email: authUser.email || null,
-            phone: meta.phone ? String(meta.phone).trim() || null : null,
-            email_verified_at: authUser.email_confirmed_at || null,
-            is_verified_user: Boolean(authUser.email_confirmed_at),
-            show_phone: meta.show_phone !== false,
-            preferred_language: meta.preferred_language === 'bn' ? 'bn' : 'en',
-          },
-          { onConflict: 'auth_uid' }
-        )
-        .select('*')
-        .maybeSingle();
-      if (upserted) {
-        userRow = upserted;
-      } else {
+      try {
+        const { data: upserted } = await client
+          .from('users')
+          .upsert(
+            {
+              auth_uid: authUser.id,
+              name: fallbackName,
+              name_masked: masked || 'D****',
+              email: authUser.email || null,
+              phone: meta.phone ? String(meta.phone).trim() || null : null,
+              email_verified_at: authUser.email_confirmed_at || null,
+              is_verified_user: Boolean(authUser.email_confirmed_at),
+              show_phone: meta.show_phone !== false,
+              preferred_language: meta.preferred_language === 'bn' ? 'bn' : 'en',
+            },
+            { onConflict: 'auth_uid' }
+          )
+          .select('*')
+          .maybeSingle();
+        if (upserted) userRow = upserted;
+      } catch {
+        // Ignore upsert RLS/conflict errors and fall back to select
+      }
+      if (!userRow) {
         const { data: retryRow } = await client.from('users').select('*').eq('auth_uid', authUser.id).maybeSingle();
         userRow = retryRow || null;
       }
@@ -121,24 +124,22 @@ window.RaktoSupabaseApi = (() => {
           successfulDonations: rawDonor.successful_donations || 0,
           eligibility: { eligible, daysSince, nextEligibleDate },
         }
-      : meta.blood_group
-        ? {
-            bloodGroup: meta.blood_group,
-            gender: meta.gender || 'male',
-            areaId: meta.area_id || 1,
-            areaParentId: null,
-            areaName: meta.manual_location || 'Bangladesh',
-            availabilityStatus: 'available',
-            lastDonationDate: null,
-            quietHoursStart: '',
-            quietHoursEnd: '',
-            hiddenFromSearch: false,
-            latFuzzed: 23.8103,
-            lngFuzzed: 90.4125,
-            successfulDonations: 0,
-            eligibility: { eligible: true, daysSince: null },
-          }
-        : null;
+      : {
+          bloodGroup: meta.blood_group || 'O+',
+          gender: meta.gender || 'male',
+          areaId: meta.area_id || 1,
+          areaParentId: null,
+          areaName: meta.manual_location || 'Bangladesh',
+          availabilityStatus: 'available',
+          lastDonationDate: null,
+          quietHoursStart: '',
+          quietHoursEnd: '',
+          hiddenFromSearch: false,
+          latFuzzed: 23.8103,
+          lngFuzzed: 90.4125,
+          successfulDonations: 0,
+          eligibility: { eligible: true, daysSince: null, nextEligibleDate: null },
+        };
 
     const displayName = userRow?.name || meta.name || (authUser.email ? authUser.email.split('@')[0] : 'User');
     return {
