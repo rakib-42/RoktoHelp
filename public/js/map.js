@@ -126,6 +126,9 @@ window.RaktoMap = (() => {
     hospitalsLayer.clearLayers();
     lastHospitalRenderCenter = currentCenter ? { ...currentCenter } : null;
     lastHospitalRenderRadius = clampedRange;
+    if (currentCenter) {
+      renderRadiusCircle(currentCenter, clampedRange);
+    }
 
     if (!hospIcon) {
       hospIcon = L.divIcon({
@@ -198,30 +201,42 @@ window.RaktoMap = (() => {
       .addTo(pinLayer);
   }
 
+  function renderRadiusCircle(center = currentCenter, radiusKm = currentRadiusKm, { fitBounds = false, label = null } = {}) {
+    if (!map || !radiusLayer || !isValidCenter(center)) return null;
+    const clampedRadius = Math.min(MAX_RADIUS_KM, Math.max(1, Number(radiusKm) || DEFAULT_RADIUS_KM));
+    const cLat = Number(center.lat);
+    const cLng = Number(center.lng);
+    radiusLayer.clearLayers();
+    const circle = L.circle([cLat, cLng], {
+      radius: clampedRadius * 1000,
+      color: '#F04452',
+      weight: 2,
+      fillColor: '#F04452',
+      fillOpacity: 0.08,
+    }).addTo(radiusLayer);
+
+    setCustomPin(cLat, cLng, label || `Search Center (${clampedRadius} km)`);
+    if (fitBounds) {
+      map.fitBounds(circle.getBounds(), { padding: [24, 24], maxZoom: 14 });
+    }
+    return circle;
+  }
+
   function focusArea(lat, lng, label = 'Selected Area') {
     if (!map || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
-    setCustomPin(Number(lat), Number(lng), label);
-    map.flyTo([Number(lat), Number(lng)], 13, { duration: 0.7 });
+    const nextCenter = { lat: Number(lat), lng: Number(lng) };
+    renderRadiusCircle(nextCenter, currentRadiusKm, { label });
+    map.flyTo([nextCenter.lat, nextCenter.lng], 13, { duration: 0.7 });
   }
 
   function renderSearchResults({ center, radiusKm, donors }) {
     if (!map || !donorsLayer || !radiusLayer) return;
     const clampedRadius = Math.min(MAX_RADIUS_KM, Math.max(1, Number(radiusKm) || DEFAULT_RADIUS_KM));
     syncHospitalCenter(center?.lat, center?.lng, clampedRadius);
-    radiusLayer.clearLayers();
     donorsLayer.clearLayers();
 
     if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
-      const circle = L.circle([center.lat, center.lng], {
-        radius: clampedRadius * 1000,
-        color: '#F04452',
-        weight: 2,
-        fillColor: '#F04452',
-        fillOpacity: 0.08,
-      }).addTo(radiusLayer);
-
-      setCustomPin(center.lat, center.lng, `Search Center (${radiusKm} km)`);
-      map.fitBounds(circle.getBounds(), { padding: [24, 24], maxZoom: 14 });
+      renderRadiusCircle(center, clampedRadius, { fitBounds: true });
     }
 
     (donors || []).forEach((d) => {
@@ -260,6 +275,7 @@ window.RaktoMap = (() => {
     init,
     renderHospitals,
     renderSearchResults,
+    setRadiusCircle: renderRadiusCircle,
     setCustomPin,
     focusArea,
     invalidate,

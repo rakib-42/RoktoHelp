@@ -32,14 +32,39 @@ window.RaktoSupabase = (() => {
     return client;
   }
 
+  async function checkEmailExists(email) {
+    const sb = getClient();
+    const normalized = String(email || '').trim().toLowerCase();
+    if (!sb || !normalized) return false;
+    try {
+      const { data, error } = await sb.rpc('check_email_exists', { p_email: normalized });
+      if (error) return false;
+      return Boolean(data);
+    } catch {
+      return false;
+    }
+  }
+
+  function makeEmailExistsError() {
+    const err = new Error('An account with this email already exists. You cannot create a new account with this email — please Sign In instead.');
+    err.code = 'EMAIL_EXISTS';
+    err.status = 409;
+    return err;
+  }
+
   async function signUp({ email, password, name, phone, preferredLanguage = 'en', showPhone = true, donorProfile = null }) {
     const sb = getClient();
     if (!sb) throw new Error('Supabase is not configured.');
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (await checkEmailExists(normalizedEmail)) {
+      throw makeEmailExistsError();
+    }
     const dp = donorProfile || {};
     const { data, error } = await sb.auth.signUp({
-      email,
+      email: normalizedEmail,
       password,
       options: {
+        emailRedirectTo: window.location.origin,
         data: {
           name,
           phone: phone || '',
@@ -54,16 +79,15 @@ window.RaktoSupabase = (() => {
         },
       },
     });
-    if (error) throw error;
-    // Supabase returns identities: [] when the email already exists (unconfirmed or confirmed) without sending a new email.
-    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      const { error: resendErr } = await sb.auth.resend({
-        type: 'signup',
-        email: String(email || '').trim().toLowerCase(),
-      });
-      if (resendErr) {
-        throw new Error('This email is already registered. Please sign in or reset your password.');
+    if (error) {
+      if (/already registered|already exists/i.test(error.message || '')) {
+        throw makeEmailExistsError();
       }
+      throw error;
+    }
+    // Supabase returns identities: [] when the email already exists. Do NOT resend emails; warn and direct to Sign In.
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw makeEmailExistsError();
     }
     return data;
   }
@@ -233,6 +257,7 @@ window.RaktoSupabase = (() => {
   return {
     isSupabaseMode,
     getClient,
+    checkEmailExists,
     signUp,
     verifyEmailOtp,
     resendEmailOtp,

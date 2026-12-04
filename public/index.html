@@ -1060,6 +1060,14 @@
           <span>SMS verification is under work and will be updated soon. Email verification is active for your account.</span>
         </div>
 
+        <div id="reg-email-exists-warn" class="email-exists-banner hidden" role="alert">
+          <div>
+            <strong>Account Already Exists</strong>
+            <span>An account with this email already exists. You cannot open a new account with this email — please use Sign In instead.</span>
+          </div>
+          <button id="reg-switch-signin-btn" class="btn btn-outline btn-sm" type="button">Switch to Sign In</button>
+        </div>
+
         <div class="bibhag-loc-box">
           <div class="bibhag-loc-head">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -1108,7 +1116,7 @@
         </div>
         <label class="toggle-chip"><input type="checkbox" id="reg-health" checked /> <span>Self-declare healthy &amp; eligible age (18–60, &ge;50 kg)</span></label>
         <label class="toggle-chip"><input type="checkbox" id="reg-hide-contact" /> <span>Hide my contact info (automatically unhides when I agree to donate)</span></label>
-        <button class="btn btn-emerald btn-block" type="submit">Create Account &amp; Send Email Verification</button>
+        <button id="reg-submit-btn" class="btn btn-emerald btn-block" type="submit">Create Account &amp; Send Email Verification</button>
       </form>
 
       <div id="register-otp-verify" class="form-stack hidden">

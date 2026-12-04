@@ -2012,6 +2012,21 @@
 
     // Auth Modal
     const modal = document.getElementById('auth-modal');
+    const ensureRegAreas = async () => {
+      const regBibhag = document.getElementById('reg-bibhag');
+      const regZila = document.getElementById('reg-zila');
+      const regArea = document.getElementById('reg-area');
+      if (!regBibhag || (regBibhag.options.length > 0 && regZila?.options.length > 0 && regArea?.options.length > 0)) {
+        return;
+      }
+      if (!state.areas || !state.areas.length) {
+        const fallbackAreas = await fetch('/data/areas.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
+        const staticAreas = Array.isArray(fallbackAreas) ? fallbackAreas : fallbackAreas.areas || [];
+        if (staticAreas.length) state.areas = staticAreas;
+      }
+      populateBibhagZilaArea(regBibhag, regZila, regArea);
+    };
+
     const openAuth = async () => {
       if (state.user) {
         if (window.RaktoSupabase?.isSupabaseMode()) {
@@ -2023,9 +2038,13 @@
         return;
       }
       modal.classList.remove('hidden');
+      ensureRegAreas();
     };
     document.getElementById('auth-open-btn').addEventListener('click', openAuth);
-    document.getElementById('donor-login-cta').addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('donor-login-cta').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      ensureRegAreas();
+    });
     document.getElementById('auth-close-btn').addEventListener('click', () => modal.classList.add('hidden'));
 
     document.querySelectorAll('.auth-tab').forEach((tab) => {
@@ -2039,6 +2058,7 @@
         document.getElementById('forgot-password-form')?.classList.add('hidden');
         document.getElementById('reset-password-form')?.classList.add('hidden');
         document.getElementById('auth-msg').textContent = '';
+        if (mode === 'register') ensureRegAreas();
       });
     });
 
@@ -2205,11 +2225,71 @@
       toast('SMS verification is under work and will be updated soon. Email verification is active.', 'info');
     });
 
+    let regSubmitting = false;
+    const knownExistingEmails = new Set();
+    const regEmailInput = document.getElementById('reg-email');
+    const regEmailExistsWarn = document.getElementById('reg-email-exists-warn');
+    const regSubmitBtn = document.getElementById('reg-submit-btn');
+
+    const setEmailExistsWarning = (exists, email = '') => {
+      if (exists && email) knownExistingEmails.add(email);
+      if (regEmailExistsWarn) regEmailExistsWarn.classList.toggle('hidden', !exists);
+      if (regSubmitBtn && !regSubmitting) {
+        regSubmitBtn.disabled = Boolean(exists);
+      }
+    };
+
+    regEmailInput?.addEventListener('input', () => {
+      const normalized = regEmailInput.value.trim().toLowerCase();
+      setEmailExistsWarning(Boolean(normalized && knownExistingEmails.has(normalized)), normalized);
+    });
+
+    regEmailInput?.addEventListener('blur', async () => {
+      const normalized = regEmailInput.value.trim().toLowerCase();
+      if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return;
+      if (knownExistingEmails.has(normalized)) {
+        setEmailExistsWarning(true, normalized);
+        return;
+      }
+      if (window.RaktoSupabase?.isSupabaseMode() && typeof window.RaktoSupabase.checkEmailExists === 'function') {
+        const exists = await window.RaktoSupabase.checkEmailExists(normalized);
+        if (regEmailInput.value.trim().toLowerCase() === normalized && exists) {
+          setEmailExistsWarning(true, normalized);
+        }
+      }
+    });
+
+    document.getElementById('reg-switch-signin-btn')?.addEventListener('click', () => {
+      const email = regEmailInput?.value.trim().toLowerCase() || '';
+      const loginTab = document.querySelector('.auth-tab[data-auth-tab="login"]');
+      loginTab?.click();
+      const loginInput = document.getElementById('login-identifier');
+      if (loginInput && email) loginInput.value = email;
+      document.getElementById('login-password')?.focus();
+    });
+
     document.getElementById('register-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (regSubmitting) return;
+      const emailVal = (regEmailInput?.value || '').trim().toLowerCase();
+      if (emailVal && knownExistingEmails.has(emailVal)) {
+        setEmailExistsWarning(true, emailVal);
+        const msgEl = document.getElementById('auth-msg');
+        msgEl.textContent = 'An account with this email already exists. Please Sign In instead.';
+        msgEl.style.color = 'var(--crimson)';
+        return;
+      }
+      regSubmitting = true;
       const msg = document.getElementById('auth-msg');
+      const submitBtn = document.getElementById('reg-submit-btn') || e.target.querySelector('button[type="submit"]');
+      const originalBtnText = submitBtn ? submitBtn.textContent : '';
       msg.textContent = '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Creating Account & Sending Verification...';
+      }
       try {
+        await ensureRegAreas();
         const email = document.getElementById('reg-email').value;
         const phone = document.getElementById('reg-phone').value;
         const hideContact = Boolean(document.getElementById('reg-hide-contact')?.checked);
@@ -2268,8 +2348,22 @@
           p.classList.remove('hidden');
         }
       } catch (err) {
+        const isExistingEmail = err?.code === 'EMAIL_EXISTS' || /already (registered|exists)/i.test(err?.message || '');
+        if (isExistingEmail) {
+          const normalized = (regEmailInput?.value || '').trim().toLowerCase();
+          if (normalized) knownExistingEmails.add(normalized);
+          setEmailExistsWarning(true, normalized);
+        }
         msg.textContent = err.message;
         msg.style.color = 'var(--crimson)';
+      } finally {
+        regSubmitting = false;
+        const normalized = (regEmailInput?.value || '').trim().toLowerCase();
+        const blockedByExisting = Boolean(normalized && knownExistingEmails.has(normalized));
+        if (submitBtn) {
+          submitBtn.disabled = blockedByExisting;
+          submitBtn.textContent = originalBtnText || 'Create Account & Send Email Verification';
+        }
       }
     });
 

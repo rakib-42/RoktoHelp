@@ -135,3 +135,32 @@
 ### 5. Verification
 - `node scripts/build-pages.js`: passed cleanly.
 - `node --test tests/*.test.js`: **15/15** tests passing (`core.test.js`, `features.test.js`, `worker.test.js`).
+
+---
+
+## Session 2026-12-05 — Auth Signup Sync, Verification Button Guard & Map Radius Circle
+
+### 1. Supabase Auth User Sync Fix (`supabase/migrations/20261205000005_fix_auth_user_sync.sql`, `supabase/migrations/20261203000003_functions_and_triggers.sql`)
+- Hardened `public.handle_auth_user_sync()` to safely handle duplicate `phone`/`email` conflicts, empty metadata, and optional `donors` seeding, with an outer `EXCEPTION WHEN OTHERS` guard so `auth.users` inserts/updates do not fail with `"Database error saving new user"`.
+- **Action required on live Supabase DB**: Run `supabase/migrations/20261205000005_fix_auth_user_sync.sql` in the Supabase SQL Editor (or push migrations) so the hosted database has the updated trigger.
+
+### 2. Registration Submit & Email Verification Guard (`public/index.html`, `public/js/app.js`, `public/js/supabase-client.js`, `public/css/styles.css`)
+- Added `#reg-submit-btn` on the Create Account & Send Email Verification button, `regSubmitting` in-flight submit guard, `await ensureRegAreas()` to guarantee Bibhag/Zela/Area `<select>` options are populated before submission, and `.btn:disabled` CSS (`opacity: 0.55`, `cursor: not-allowed`, `pointer-events: none`) to prevent double-clicks while sending verification.
+- Added `emailRedirectTo: window.location.origin` to `RaktoSupabase.signUp()` in `public/js/supabase-client.js`.
+
+### 3. Red Map Radius Circle (`public/js/map.js`)
+- Extracted `renderRadiusCircle()` (exposed as `window.RaktoMap.setRadiusCircle`) and wired it into `renderHospitals()`, `focusArea()`, and `renderSearchResults()`.
+- The red `#F04452` radius circle now renders immediately on initial map load, updates live when dragging the `#search-radius` slider, and updates when selecting a hospital, area/upazila, or GPS center (even before signing in).
+
+### 4. Responsive Top Navigation Bar for PC, Android & iOS (`public/css/styles.css`)
+- Added `min-width: 0`, `env(safe-area-inset-left/right)` padding, and `overflow-x: auto` (with hidden scrollbar) on `.nav-links` so navigation tabs never push `.topbar-tools` (`EN | বাংলা`, Profile chip, Sign In button) off-screen on mid-size PC/laptop/tablet viewports.
+- Added compact responsive rules at `<= 1280px`, `<= 760px`, `<= 640px`, and `<= 380px` with truncated `.topbar-profile-name` (`text-overflow: ellipsis`) so all controls fit cleanly on Android, iOS, and desktop without clipping.
+
+### 5. Duplicate Email Detection & Extra-Mail Prevention (`supabase/migrations/20261205000006_check_email_exists.sql`, `public/js/supabase-client.js`, `public/index.html`, `public/js/app.js`, `public/css/styles.css`)
+- Added `public.check_email_exists(p_email)` RPC (`SECURITY DEFINER`) to detect existing emails across `auth.users` and `public.users`.
+- Removed the `sb.auth.resend()` fallback on existing `identities: []` in `RaktoSupabase.signUp()` so duplicate registration attempts never send extra verification emails.
+- Added `#reg-email-exists-warn` banner with a **"Switch to Sign In"** button (`#reg-switch-signin-btn`), blur/submit checks against `checkEmailExists()` + `knownExistingEmails`, and automatic `#reg-submit-btn` disabling until the email is changed.
+
+### 6. Verification
+- `node scripts/build-pages.js`: passed cleanly.
+- `node --test tests/*.test.js`: **15/15** tests passing (`core.test.js`, `features.test.js`, `worker.test.js`).
