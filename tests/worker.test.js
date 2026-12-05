@@ -510,6 +510,88 @@ test('Worker verifySupabaseAdmin returns distinct diagnostic codes for every fai
     );
     assert.equal(res.status, 403);
     assert.equal((await res.json()).code, 'ADMINS_QUERY_FAILED');
+
+    // 7. Both primary and fallback public.users queries fail -> USERS_QUERY_FAILED with safe detail
+    globalThis.fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'uuid-1' }), { status: 200 });
+      if (url.includes('/rest/v1/users')) {
+        return new Response(JSON.stringify({ code: '42501', message: 'permission denied for table users' }), {
+          status: 403,
+        });
+      }
+      return new Response('[]', { status: 200 });
+    };
+    res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.66', Authorization: 'Bearer jwt' },
+      }),
+      makeEnv(),
+      {}
+    );
+    assert.equal(res.status, 403);
+    const failedUsersJson = await res.json();
+    assert.equal(failedUsersJson.code, 'USERS_QUERY_FAILED');
+    assert.equal(failedUsersJson.detail, 'HTTP 403 (42501)');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Worker handles sb_secret_ service key and falls back to anon+JWT when primary users query returns 401', async () => {
+  const worker = await loadWorker();
+  const origFetch = globalThis.fetch;
+  const adminUuid = '11111111-1111-4111-8111-111111111111';
+
+  // Case 1: sb_secret_ key must never be sent as Authorization: Bearer sb_secret_...
+  globalThis.fetch = async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : input.url;
+    const auth = init.headers?.Authorization || init.headers?.authorization || '';
+    assert.notEqual(auth, 'Bearer sb_secret_test_key');
+    if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: adminUuid }), { status: 200 });
+    if (url.includes('/rest/v1/users')) return new Response(JSON.stringify([{ id: 1, status: 'active' }]), { status: 200 });
+    if (url.includes('/rest/v1/admins')) return new Response(JSON.stringify([{ user_id: 1, admin_level: 'super_admin' }]), { status: 200 });
+    return new Response('[]', { status: 200 });
+  };
+
+  try {
+    let res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.70', Authorization: 'Bearer admin-jwt' },
+      }),
+      makeEnv({ SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_key' }),
+      {}
+    );
+    assert.equal(res.status, 200);
+
+    // Case 2: JWT-format service key fails 401 on /rest/v1/users, falls back to anon_key + user JWT
+    globalThis.fetch = async (input, init = {}) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const apikey = init.headers?.apikey || '';
+      if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: adminUuid }), { status: 200 });
+      if (url.includes('/rest/v1/users')) {
+        if (apikey === 'bad.jwt.service') {
+          return new Response(JSON.stringify({ code: 'PGRST301', message: 'JWT expired' }), { status: 401 });
+        }
+        return new Response(JSON.stringify([{ id: 1, status: 'active' }]), { status: 200 });
+      }
+      if (url.includes('/rest/v1/admins')) {
+        if (apikey === 'bad.jwt.service') {
+          return new Response(JSON.stringify({ code: 'PGRST301', message: 'JWT expired' }), { status: 401 });
+        }
+        return new Response(JSON.stringify([{ user_id: 1, admin_level: 'super_admin' }]), { status: 200 });
+      }
+      return new Response('[]', { status: 200 });
+    };
+
+    res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.71', Authorization: 'Bearer admin-jwt' },
+      }),
+      makeEnv({ SUPABASE_SERVICE_ROLE_KEY: 'bad.jwt.service' }),
+      {}
+    );
+    assert.equal(res.status, 200);
   } finally {
     globalThis.fetch = origFetch;
   }

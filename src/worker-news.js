@@ -297,10 +297,15 @@ async function fetchRssFeedsCached(forceRefresh = false) {
   return { items, cached: false };
 }
 
+function isJwtFormat(token) {
+  return typeof token === 'string' && token.split('.').length === 3;
+}
+
 function supabaseHeaders(apiKey, extra = {}, authHeader = '') {
+  const resolvedAuth = authHeader || (isJwtFormat(apiKey) ? `Bearer ${apiKey}` : '');
   return {
     apikey: apiKey,
-    Authorization: authHeader || `Bearer ${apiKey}`,
+    ...(resolvedAuth ? { Authorization: resolvedAuth } : {}),
     'Content-Type': 'application/json',
     ...extra,
   };
@@ -309,12 +314,38 @@ function supabaseHeaders(apiKey, extra = {}, authHeader = '') {
 function getSupabaseRestAuth(env, userAuthHeader = '') {
   if (!env?.SUPABASE_URL) return null;
   if (env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { apiKey: env.SUPABASE_SERVICE_ROLE_KEY, authHeader: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` };
+    return {
+      mode: isJwtFormat(env.SUPABASE_SERVICE_ROLE_KEY) ? 'service_role' : 'service_role_secret',
+      apiKey: env.SUPABASE_SERVICE_ROLE_KEY,
+      authHeader: isJwtFormat(env.SUPABASE_SERVICE_ROLE_KEY)
+        ? `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
+        : userAuthHeader || '',
+    };
   }
   if (env.SUPABASE_ANON_KEY && userAuthHeader) {
-    return { apiKey: env.SUPABASE_ANON_KEY, authHeader: userAuthHeader };
+    return { mode: 'anon_rls', apiKey: env.SUPABASE_ANON_KEY, authHeader: userAuthHeader };
   }
   return null;
+}
+
+async function parseSupabaseError(res) {
+  const status = res?.status || 0;
+  const raw = await res.text().catch(() => '');
+  let parsed = null;
+  try {
+    parsed = raw ? JSON.parse(raw) : null;
+  } catch {
+    parsed = null;
+  }
+  return {
+    status,
+    supabaseCode: parsed?.code ? String(parsed.code) : null,
+    supabaseMessage: parsed?.message
+      ? String(parsed.message).slice(0, 200)
+      : parsed?.error_description || parsed?.error || (raw ? raw.slice(0, 200) : null),
+    supabaseDetails: parsed?.details ? String(parsed.details).slice(0, 200) : null,
+    supabaseHint: parsed?.hint ? String(parsed.hint).slice(0, 200) : null,
+  };
 }
 
 async function fetchVerifiedHospitalsFromSupabase(env) {
@@ -524,9 +555,9 @@ function getSupabaseHost(supabaseUrl) {
   }
 }
 
-function adminAuthFail(reason, meta = {}) {
+function adminAuthFail(reason, meta = {}, detail = null) {
   console.warn('[AdminAuth] Denied:', JSON.stringify({ reason, ...meta }));
-  return { ok: false, reason };
+  return { ok: false, reason, ...(detail ? { detail } : {}) };
 }
 
 export async function verifySupabaseAdmin(request, env) {
@@ -542,7 +573,8 @@ export async function verifySupabaseAdmin(request, env) {
 
   const hasServiceRole = Boolean(env.SUPABASE_SERVICE_ROLE_KEY);
   const hasAnonKey = Boolean(env.SUPABASE_ANON_KEY);
-  const apiKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || '';
+  // Prefer ANON_KEY for /auth/v1/user if service role is an opaque key or fallback; both work as apikey.
+  const apiKey = env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
   if (!apiKey) {
     return adminAuthFail('MISSING_SUPABASE_KEY', {
       supabaseHost: getSupabaseHost(env.SUPABASE_URL),
@@ -550,7 +582,6 @@ export async function verifySupabaseAdmin(request, env) {
   }
 
   const supabaseHost = getSupabaseHost(env.SUPABASE_URL);
-  const keyMode = hasServiceRole ? 'service_role' : 'anon_rls';
   const authHeader = `Bearer ${bearerMatch[1].trim()}`;
 
   // 1. Verify Supabase Auth JWT server-side to get the authenticated Auth UUID
@@ -561,42 +592,66 @@ export async function verifySupabaseAdmin(request, env) {
     },
   });
   if (!userRes.ok) {
-    return adminAuthFail('JWT_VERIFY_FAILED', {
-      supabaseHost,
-      keyMode,
-      status: userRes.status,
-    });
+    const errInfo = await parseSupabaseError(userRes);
+    return adminAuthFail(
+      'JWT_VERIFY_FAILED',
+      { supabaseHost, ...errInfo },
+      `HTTP ${errInfo.status}`
+    );
   }
   const authUser = await userRes.json().catch(() => null);
   if (!authUser?.id) {
-    return adminAuthFail('JWT_NO_USER_ID', { supabaseHost, keyMode });
+    return adminAuthFail('JWT_NO_USER_ID', { supabaseHost });
   }
-  console.info('[AdminAuth] JWT verified:', JSON.stringify({ supabaseHost, keyMode, authUid: authUser.id }));
+  console.info('[AdminAuth] JWT verified:', JSON.stringify({ supabaseHost, authUid: authUser.id }));
 
-  const restAuth = getSupabaseRestAuth(env, authHeader);
-  if (!restAuth) {
+  const primaryRestAuth = getSupabaseRestAuth(env, authHeader);
+  if (!primaryRestAuth) {
     return adminAuthFail('MISSING_REST_AUTH', { supabaseHost, hasServiceRole, hasAnonKey });
   }
 
-  // 2. Retrieve internal numeric user ID from public.users using Auth UUID
-  const appUserRes = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/users?auth_uid=eq.${encodeURIComponent(authUser.id)}&select=id,status&limit=1`,
-    { headers: supabaseHeaders(restAuth.apiKey, {}, restAuth.authHeader) }
-  );
-  if (!appUserRes.ok) {
-    return adminAuthFail('USERS_QUERY_FAILED', {
-      supabaseHost,
-      keyMode,
-      authUid: authUser.id,
-      status: appUserRes.status,
+  async function restGetWithFallback(restPath) {
+    const primaryRes = await fetch(`${env.SUPABASE_URL}${restPath}`, {
+      headers: supabaseHeaders(primaryRestAuth.apiKey, {}, primaryRestAuth.authHeader),
     });
+    if (primaryRes.ok) {
+      return { ok: true, mode: primaryRestAuth.mode, data: await primaryRes.json().catch(() => []) };
+    }
+    const primaryErr = await parseSupabaseError(primaryRes);
+    console.warn(
+      '[AdminAuth] Primary REST query failed:',
+      JSON.stringify({ supabaseHost, mode: primaryRestAuth.mode, restPath: restPath.split('?')[0], ...primaryErr })
+    );
+
+    if (primaryRestAuth.mode !== 'anon_rls' && env.SUPABASE_ANON_KEY && authHeader) {
+      const fallbackRes = await fetch(`${env.SUPABASE_URL}${restPath}`, {
+        headers: supabaseHeaders(env.SUPABASE_ANON_KEY, {}, authHeader),
+      });
+      if (fallbackRes.ok) {
+        return { ok: true, mode: 'anon_rls_fallback', data: await fallbackRes.json().catch(() => []) };
+      }
+      const fallbackErr = await parseSupabaseError(fallbackRes);
+      return { ok: false, mode: 'anon_rls_fallback', err: fallbackErr };
+    }
+    return { ok: false, mode: primaryRestAuth.mode, err: primaryErr };
   }
-  const userRows = await appUserRes.json().catch(() => []);
-  const appUser = Array.isArray(userRows) ? userRows[0] : null;
+
+  // 2. Retrieve internal numeric user ID from public.users using Auth UUID
+  const usersQuery = await restGetWithFallback(
+    `/rest/v1/users?auth_uid=eq.${encodeURIComponent(authUser.id)}&select=id,status&limit=1`
+  );
+  if (!usersQuery.ok) {
+    return adminAuthFail(
+      'USERS_QUERY_FAILED',
+      { supabaseHost, keyMode: usersQuery.mode, authUid: authUser.id, ...usersQuery.err },
+      `HTTP ${usersQuery.err.status}${usersQuery.err.supabaseCode ? ` (${usersQuery.err.supabaseCode})` : ''}`
+    );
+  }
+  const appUser = Array.isArray(usersQuery.data) ? usersQuery.data[0] : null;
   if (!appUser) {
     return adminAuthFail('USER_RECORD_NOT_FOUND', {
       supabaseHost,
-      keyMode,
+      keyMode: usersQuery.mode,
       authUid: authUser.id,
     });
   }
@@ -617,28 +672,25 @@ export async function verifySupabaseAdmin(request, env) {
   }
   console.info(
     '[AdminAuth] public.users matched:',
-    JSON.stringify({ authUid: authUser.id, internalUserId, userStatus: appUser.status || 'active' })
+    JSON.stringify({ keyMode: usersQuery.mode, authUid: authUser.id, internalUserId, userStatus: appUser.status || 'active' })
   );
 
   // 3. Check public.admins using the internal numeric user ID & require moderator or super_admin
-  const adminRes = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/admins?user_id=eq.${encodeURIComponent(internalUserId)}&select=user_id,admin_level&limit=1`,
-    { headers: supabaseHeaders(restAuth.apiKey, {}, restAuth.authHeader) }
+  const adminsQuery = await restGetWithFallback(
+    `/rest/v1/admins?user_id=eq.${encodeURIComponent(internalUserId)}&select=user_id,admin_level&limit=1`
   );
-  if (!adminRes.ok) {
-    return adminAuthFail('ADMINS_QUERY_FAILED', {
-      supabaseHost,
-      keyMode,
-      internalUserId,
-      status: adminRes.status,
-    });
+  if (!adminsQuery.ok) {
+    return adminAuthFail(
+      'ADMINS_QUERY_FAILED',
+      { supabaseHost, keyMode: adminsQuery.mode, internalUserId, ...adminsQuery.err },
+      `HTTP ${adminsQuery.err.status}${adminsQuery.err.supabaseCode ? ` (${adminsQuery.err.supabaseCode})` : ''}`
+    );
   }
-  const adminRows = await adminRes.json().catch(() => []);
-  const adminRow = Array.isArray(adminRows) ? adminRows[0] : null;
+  const adminRow = Array.isArray(adminsQuery.data) ? adminsQuery.data[0] : null;
   if (!adminRow) {
     return adminAuthFail('ADMIN_RECORD_NOT_FOUND', {
       supabaseHost,
-      keyMode,
+      keyMode: adminsQuery.mode,
       internalUserId,
     });
   }
@@ -653,7 +705,7 @@ export async function verifySupabaseAdmin(request, env) {
 
   console.info(
     '[AdminAuth] Authorized:',
-    JSON.stringify({ supabaseHost, keyMode, internalUserId, adminLevel })
+    JSON.stringify({ supabaseHost, keyMode: adminsQuery.mode, internalUserId, adminLevel })
   );
 
   return {
