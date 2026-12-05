@@ -687,7 +687,12 @@ window.RaktoSupabaseApi = (() => {
         .eq('requester_id', Number(user.id))
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
-      return { requests: data || [] };
+      return {
+        requests: (data || []).map((r) => ({
+          ...r,
+          hospital_name: r.hospitals?.name || r.location_label || 'Hospital',
+        })),
+      };
     }
 
     if (pathname === '/requests/calendar' && method === 'GET') {
@@ -770,26 +775,163 @@ window.RaktoSupabaseApi = (() => {
         .select()
         .single();
       if (error) throw new Error(error.message);
-      return { request: data, alertsDispatched: [] };
+      let alertsDispatched = [];
+      try {
+        const { data: dispatched } = await client.rpc('dispatch_request_alerts', {
+          p_request_id: data.id,
+        });
+        if (Array.isArray(dispatched)) alertsDispatched = dispatched;
+      } catch {
+        // RPC optional until migration 010 is applied
+      }
+      return { request: data, alertsDispatched };
     }
 
     const trackingMatch = pathname.match(/^\/requests\/(\d+)\/tracking$/);
     if (trackingMatch && method === 'GET') {
       const reqId = Number(trackingMatch[1]);
-      const { data: reqRow } = await client
+      const { data: reqRow, error: reqErr } = await client
         .from('blood_requests')
         .select('*, hospitals(id, name, address, lat, lng)')
         .eq('id', reqId)
         .maybeSingle();
-      const { data: alerts } = await client
+      if (reqErr) throw new Error(reqErr.message);
+      if (!reqRow) {
+        const err = new Error('Blood request not found.');
+        err.status = 404;
+        throw err;
+      }
+
+      const currentUser = await getCurrentAppUser().catch(() => null);
+      const isOwner = Boolean(
+        currentUser && (Number(currentUser.id) === Number(reqRow.requester_id) || currentUser.roles?.admin)
+      );
+
+      const { data: alertRows } = await client
         .from('request_alerts')
         .select('*')
-        .eq('request_id', reqId);
-      const { data: donations } = await client
+        .eq('request_id', reqId)
+        .order('batch_no', { ascending: true })
+        .order('rank_position', { ascending: true });
+      const alerts = alertRows || [];
+
+      const { data: donationRows } = await client
         .from('donations')
         .select('*')
         .eq('request_id', reqId);
-      return { request: reqRow, alerts: alerts || [], donations: donations || [] };
+      const donations = donationRows || [];
+      const donationByAlert = new Map(donations.map((d) => [Number(d.alert_id), d]));
+
+      let ownerDonorsByAlert = new Map();
+      if (isOwner) {
+        try {
+          const { data: donorRows } = await client.rpc('get_request_accepted_donors', {
+            p_request_id: reqId,
+          });
+          if (Array.isArray(donorRows)) {
+            ownerDonorsByAlert = new Map(donorRows.map((d) => [Number(d.alert_id), d]));
+          }
+        } catch {
+          // RPC optional until migration 010 is applied
+        }
+      }
+
+      const summary = {
+        alerted: alerts.length,
+        viewed: alerts.filter((a) => ['viewed', 'accepted', 'declined'].includes(a.status)).length,
+        accepted: alerts.filter((a) => a.status === 'accepted').length,
+        declined: alerts.filter((a) => a.status === 'declined').length,
+        waiting: alerts.filter((a) => ['queued', 'sent', 'viewed'].includes(a.status)).length,
+      };
+
+      const acceptedDonors = alerts
+        .filter((a) => a.status === 'accepted')
+        .map((a) => {
+          const don = donationByAlert.get(Number(a.id));
+          const info = ownerDonorsByAlert.get(Number(a.id));
+          return {
+            alertId: a.id,
+            donorRef: `Donor #${1000 + Number(a.donor_id)}`,
+            bloodGroup: info?.blood_group || reqRow.blood_group,
+            verificationLevel: info?.verification_level || 'standard',
+            respondedAt: a.responded_at,
+            donationId: don?.id || null,
+            donationStatus: don?.status || 'pending',
+            donorConfirmedAt: don?.donor_confirmed_at || null,
+            requesterConfirmedAt: don?.requester_confirmed_at || null,
+            ...(isOwner && info
+              ? {
+                  contactRevealed: true,
+                  donorName: info.donor_name || `Donor #${1000 + Number(a.donor_id)}`,
+                  donorPhone: info.donor_phone || '',
+                }
+              : {
+                  contactRevealed: false,
+                }),
+          };
+        });
+
+      return {
+        id: reqRow.id,
+        bloodGroup: reqRow.blood_group,
+        unitsNeeded: reqRow.units_needed,
+        unitsAccepted: reqRow.units_accepted ?? 0,
+        urgency: reqRow.urgency || 'urgent',
+        neededBy: reqRow.needed_by,
+        locationLabel: reqRow.hospitals?.name || reqRow.location_label || 'Hospital',
+        lat: reqRow.lat,
+        lng: reqRow.lng,
+        currentRadiusKm: reqRow.current_radius_km ?? 5,
+        maxRadiusKm: reqRow.max_radius_km ?? 35,
+        nextEscalationAt: reqRow.next_escalation_at,
+        status: reqRow.status || 'open',
+        alertMode: reqRow.alert_mode || 'best_n',
+        note: reqRow.note || '',
+        isOwner,
+        summary,
+        acceptedDonors,
+      };
+    }
+
+    const reqActionMatch = pathname.match(/^\/requests\/(\d+)\/(extend|fulfill|cancel)$/);
+    if (reqActionMatch && method === 'POST') {
+      const reqId = Number(reqActionMatch[1]);
+      const action = reqActionMatch[2];
+      const user = await requireAppUser();
+
+      const { data: row, error: fetchErr } = await client
+        .from('blood_requests')
+        .select('*')
+        .eq('id', reqId)
+        .maybeSingle();
+      if (fetchErr) throw new Error(fetchErr.message);
+      if (!row) throw new Error('Blood request not found.');
+      if (Number(row.requester_id) !== Number(user.id) && !user.roles?.admin) {
+        throw new Error('Only the requester can modify this request.');
+      }
+
+      const patch = {};
+      if (action === 'cancel') {
+        patch.status = 'cancelled';
+        patch.closed_at = new Date().toISOString();
+      } else if (action === 'fulfill') {
+        patch.status = 'completed';
+        patch.closed_at = new Date().toISOString();
+      } else if (action === 'extend') {
+        const extraHours = Math.max(1, Math.min(48, Number(body.extraHours) || 4));
+        const baseMs = Math.max(Date.now(), new Date(row.needed_by || Date.now()).getTime());
+        patch.needed_by = new Date(baseMs + extraHours * 3600000).toISOString();
+        if (row.status === 'expired') patch.status = 'open';
+      }
+
+      const { data: updated, error: updErr } = await client
+        .from('blood_requests')
+        .update(patch)
+        .eq('id', reqId)
+        .select()
+        .single();
+      if (updErr) throw new Error(updErr.message);
+      return { request: updated };
     }
 
     const donateMatch = pathname.match(/^\/requests\/(\d+)\/donate$/);
@@ -823,7 +965,27 @@ window.RaktoSupabaseApi = (() => {
         .eq('donor_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
-      return { alerts: data || [] };
+      return {
+        alerts: (data || []).map((a) => {
+          const r = a.blood_requests || {};
+          return {
+            alertId: a.id,
+            requestId: a.request_id,
+            status: a.status || 'sent',
+            radiusKm: a.radius_km ?? r.current_radius_km ?? 5,
+            urgency: r.urgency || 'urgent',
+            bloodGroup: r.blood_group || '',
+            hospitalName: r.hospitals?.name || r.location_label || 'Hospital',
+            requesterContact:
+              a.status === 'accepted'
+                ? {
+                    contactName: r.contact_name || 'Requester',
+                    contactPhone: r.contact_phone || '',
+                  }
+                : null,
+          };
+        }),
+      };
     }
 
     if (pathname === '/donor/history' && method === 'GET') {

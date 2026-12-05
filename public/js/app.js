@@ -865,8 +865,8 @@
               <div class="muted-note">${esc(t.locationLabel)} &bull; Radius ${t.currentRadiusKm} km</div>
             </div>
             <div class="req-details-badges">
-              <span class="badge ${urgencyClass}">${esc(t.urgency.toUpperCase())}</span>
-              <span class="badge">${esc(t.status.toUpperCase())}</span>
+              <span class="badge ${urgencyClass}">${esc((t.urgency || 'urgent').toUpperCase())}</span>
+              <span class="badge">${esc((t.status || 'open').toUpperCase())}</span>
               ${isCompat === true ? '<span class="badge badge-green">Compatible with you</span>' : ''}
             </div>
           </div>
@@ -1362,9 +1362,9 @@
       <div class="item-row">
         <div>
           <strong>Request #${t.id} • ${esc(t.bloodGroup)} (${t.unitsAccepted}/${t.unitsNeeded} units)</strong>
-          <div class="muted-note">${esc(t.locationLabel)} • Radius ${t.currentRadiusKm} km • Status: <strong>${esc(t.status.toUpperCase())}</strong></div>
+          <div class="muted-note">${esc(t.locationLabel)} • Radius ${t.currentRadiusKm} km • Status: <strong>${esc((t.status || 'open').toUpperCase())}</strong></div>
         </div>
-        <span class="badge ${t.urgency === 'critical' ? 'badge-red' : ''}">${esc(t.urgency.toUpperCase())}</span>
+        <span class="badge ${t.urgency === 'critical' ? 'badge-red' : ''}">${esc((t.urgency || 'urgent').toUpperCase())}</span>
       </div>
       <div class="dash-cards mt-16">
         <div class="stat-card"><small>Alerted</small><strong>${t.summary.alerted}</strong></div>
@@ -1555,7 +1555,7 @@
             (a) => `
         <div class="item-row">
           <div>
-            <strong>${esc(a.urgency.toUpperCase())} • ${esc(a.bloodGroup)} at ${esc(a.hospitalName)}</strong>
+            <strong>${esc((a.urgency || 'urgent').toUpperCase())} • ${esc(a.bloodGroup)} at ${esc(a.hospitalName)}</strong>
             <div class="muted-note">Status: ${esc(a.status)} • Radius ${a.radiusKm} km</div>
             ${
               a.requesterContact
@@ -1620,7 +1620,7 @@
           <div class="notif-card ${n.channel === 'email' && /Health|Recovery/i.test(n.title) ? 'advice' : ''}">
             <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
               <strong>${esc(n.title)}</strong>
-              <span class="badge">${esc(n.channel.toUpperCase())}</span>
+              <span class="badge">${esc((n.channel || 'in_app').toUpperCase())}</span>
             </div>
             <pre>${esc(n.body)}</pre>
           </div>`
@@ -1691,7 +1691,7 @@
       try {
         const a = await window.RaktoApi.request(`/alerts/token/${encodeURIComponent(token)}`);
         card.innerHTML = `
-          <span class="badge badge-red">${esc(a.urgency.toUpperCase())}</span>
+          <span class="badge badge-red">${esc((a.urgency || 'urgent').toUpperCase())}</span>
           <h2>${esc(a.bloodGroup)} Blood Needed</h2>
           <p><strong>${esc(a.hospitalName)}</strong> • ~${a.distanceKm} km from you</p>
           <p class="muted-note">Units remaining: ${a.unitsRemaining} • Status: ${esc(a.status)}</p>
