@@ -938,7 +938,40 @@ window.RaktoSupabaseApi = (() => {
     if (donateMatch && method === 'POST') {
       const reqId = Number(donateMatch[1]);
       const user = await requireAppUser();
-      if (!user.donor) throw new Error('Please complete your donor profile first.');
+      let numericUserId = Number(user.id);
+      if (!Number.isFinite(numericUserId)) {
+        try {
+          const { data: ensuredRow } = await client.rpc('ensure_app_user');
+          if (ensuredRow?.id) numericUserId = Number(ensuredRow.id);
+        } catch {
+          // Fall through
+        }
+      }
+      if (!Number.isFinite(numericUserId)) {
+        throw new Error('User profile is still syncing. Please sign out and sign in again.');
+      }
+
+      // Ensure a public.donors row exists (request_alerts.donor_id references donors.user_id)
+      const { data: existingDonor } = await client
+        .from('donors')
+        .select('user_id')
+        .eq('user_id', numericUserId)
+        .maybeSingle();
+
+      if (!existingDonor) {
+        const { error: donorInsErr } = await client.from('donors').insert({
+          user_id: numericUserId,
+          blood_group: user.donor?.bloodGroup || 'O+',
+          date_of_birth: user.donor?.date_of_birth || '1995-01-01',
+          gender: ['male', 'female', 'other'].includes(user.donor?.gender) ? user.donor.gender : 'male',
+          area_id: Number(user.donor?.areaId || 1),
+          manual_location: user.donor?.areaName || 'Bangladesh',
+          lat_fuzzed: Number(user.donor?.latFuzzed ?? 23.8103),
+          lng_fuzzed: Number(user.donor?.lngFuzzed ?? 90.4125),
+          availability_status: 'available',
+        });
+        if (donorInsErr) throw new Error(donorInsErr.message);
+      }
 
       const { data: reqRow, error: reqErr } = await client
         .from('blood_requests')
@@ -948,7 +981,7 @@ window.RaktoSupabaseApi = (() => {
       if (reqErr) throw new Error(reqErr.message);
       if (!reqRow) throw new Error('Blood request not found.');
       if (reqRow.status !== 'open') throw new Error('This blood request is no longer open.');
-      if (Number(reqRow.requester_id) === Number(user.id)) {
+      if (Number(reqRow.requester_id) === numericUserId) {
         throw new Error('You cannot donate to your own blood request.');
       }
 
@@ -960,7 +993,7 @@ window.RaktoSupabaseApi = (() => {
         .from('request_alerts')
         .select('*')
         .eq('request_id', reqId)
-        .eq('donor_id', user.id)
+        .eq('donor_id', numericUserId)
         .maybeSingle();
 
       let alert;
@@ -978,7 +1011,7 @@ window.RaktoSupabaseApi = (() => {
           .from('request_alerts')
           .insert({
             request_id: reqId,
-            donor_id: user.id,
+            donor_id: numericUserId,
             batch_no: 1,
             radius_km: Number(reqRow.current_radius_km ?? 5),
             rank_position: 1,
@@ -996,7 +1029,7 @@ window.RaktoSupabaseApi = (() => {
       }
 
       // Auto-unhide contact info when donor agrees to donate
-      await client.from('users').update({ show_phone: true, show_email: true }).eq('id', user.id);
+      await client.from('users').update({ show_phone: true, show_email: true }).eq('id', numericUserId);
       return { alert };
     }
 
