@@ -1259,19 +1259,28 @@ window.RaktoSupabaseApi = (() => {
     }
 
     // 8. AI-Powered Automatic Accident Detection & Emergency Broadcasts
+    async function workerAdminFetch(workerPath, fetchOpts = {}) {
+      const { data: sessData } = await client.auth.getSession();
+      const jwt = sessData?.session?.access_token || '';
+      const resp = await fetch(`/api/v1${workerPath}`, {
+        ...fetchOpts,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+          ...(fetchOpts.headers || {}),
+        },
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.error || `Request failed (${resp.status})`);
+      }
+      return resp.json();
+    }
+
     if (pathname === '/news/accidents' && method === 'GET') {
-      const includeDrafts = url.searchParams.get('includeDrafts') === 'true';
+      const includeDrafts = query.get('includeDrafts') === 'true';
       if (includeDrafts) {
-        const { data: sessData } = await client.auth.getSession();
-        const jwt = sessData?.session?.access_token || '';
-        const resp = await fetch(`/api/v1/news/accidents?includeDrafts=true`, {
-          headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
-        });
-        if (!resp.ok) {
-          const err = await resp.json().catch(() => ({}));
-          throw new Error(err.error || 'Failed to load accident drafts');
-        }
-        return resp.json();
+        return workerAdminFetch('/news/accidents?includeDrafts=true');
       }
 
       const { data: rows, error } = await client
@@ -1315,38 +1324,15 @@ window.RaktoSupabaseApi = (() => {
     }
 
     if (pathname === '/news/accidents/scan' && method === 'POST') {
-      const { data: sessData } = await client.auth.getSession();
-      const jwt = sessData?.session?.access_token || '';
-      const resp = await fetch(`/api/v1/news/accidents/scan${url.search}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
-        },
-      });
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({}));
-        throw new Error(err.error || 'Accident scan failed');
-      }
-      return resp.json();
+      const qs = queryStr ? `?${queryStr}` : '';
+      return workerAdminFetch(`/news/accidents/scan${qs}`, { method: 'POST' });
     }
 
     if (/^\/news\/accidents\/[^/]+\/review$/.test(pathname) && method === 'POST') {
-      const { data: sessData } = await client.auth.getSession();
-      const jwt = sessData?.session?.access_token || '';
-      const resp = await fetch(`/api/v1${pathname}`, {
+      return workerAdminFetch(pathname, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
-        },
         body: JSON.stringify(body || {}),
       });
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({}));
-        throw new Error(err.error || 'Failed to review accident incident');
-      }
-      return resp.json();
     }
 
     if (pathname === '/requests/parse-text' && method === 'POST') {
