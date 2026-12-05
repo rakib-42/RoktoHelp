@@ -48,6 +48,17 @@ window.RaktoSupabaseApi = (() => {
     const meta = authUser.user_metadata || {};
 
     if (!userRow) {
+      try {
+        const { data: ensuredRow, error: ensureErr } = await client.rpc('ensure_app_user');
+        if (!ensureErr && ensuredRow?.id) {
+          userRow = ensuredRow;
+        }
+      } catch {
+        // Ignore if ensure_app_user RPC is not yet deployed
+      }
+    }
+
+    if (!userRow) {
       const fallbackName = String(meta.name || (authUser.email ? authUser.email.split('@')[0] : 'Donor')).trim();
       const masked = fallbackName
         .split(/\s+/)
@@ -80,8 +91,13 @@ window.RaktoSupabaseApi = (() => {
         const { data: retryRow } = await client.from('users').select('*').eq('auth_uid', authUser.id).maybeSingle();
         userRow = retryRow || null;
       }
-      if (userRow?.id) {
-        await client.from('requesters').upsert({ user_id: userRow.id }, { onConflict: 'user_id' }).catch(() => null);
+    }
+
+    if (userRow?.id) {
+      try {
+        await client.from('requesters').upsert({ user_id: userRow.id }, { onConflict: 'user_id' });
+      } catch {
+        // Ignore requester upsert errors
       }
     }
 
@@ -376,9 +392,17 @@ window.RaktoSupabaseApi = (() => {
       }
 
       if (body.donorProfile || body.bloodGroup) {
-        const numericUserId = Number(user.id);
+        let numericUserId = Number(user.id);
         if (!Number.isFinite(numericUserId)) {
-          throw new Error('User profile is still syncing. Please sign out and sign in again.');
+          try {
+            const { data: ensuredRow } = await client.rpc('ensure_app_user');
+            if (ensuredRow?.id) numericUserId = Number(ensuredRow.id);
+          } catch {
+            // Fall through to error
+          }
+        }
+        if (!Number.isFinite(numericUserId)) {
+          throw new Error('User profile is still syncing. Please run the latest Supabase migration (007) or sign out and sign in again.');
         }
         const dp = body.donorProfile || {};
         const requestedAreaId = Number(dp.areaId || body.areaId || user.donor?.area_id || 1);
@@ -528,16 +552,94 @@ window.RaktoSupabaseApi = (() => {
     // 4. Donor Search
     if (pathname === '/donors/search' && method === 'GET') {
       const bg = query.get('bloodGroup') || null;
-      const radiusKm = Math.min(25, Math.max(1, Number(query.get('radiusKm') || 5)));
-      const { data, error } = await client.rpc('search_donors_safe', {
-        p_blood_group: bg || 'O+',
-        p_lat: Number(query.get('lat') || 23.8103),
-        p_lng: Number(query.get('lng') || 90.4125),
-        p_radius_km: radiusKm,
-      });
-      if (error) throw new Error(error.message);
-      const list = data || [];
-      return { donors: list, count: list.length };
+      const includeCompatible = query.get('includeCompatible') !== 'false';
+      const eligibleOnly = query.get('eligibleOnly') !== 'false';
+      const initialRadiusKm = Math.min(25, Math.max(1, Number(query.get('radiusKm') || 5)));
+
+      let lat = Number(query.get('lat'));
+      let lng = Number(query.get('lng'));
+      const hospitalId = query.get('hospitalId') ? Number(query.get('hospitalId')) : null;
+      if (hospitalId) {
+        const { data: hosp } = await client
+          .from('hospitals')
+          .select('lat, lng')
+          .eq('id', hospitalId)
+          .maybeSingle();
+        if (hosp) {
+          lat = Number(hosp.lat);
+          lng = Number(hosp.lng);
+        } else {
+          const staticHosp = await fetch('/data/hospitals.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
+          const found = Array.isArray(staticHosp) ? staticHosp.find((h) => Number(h.id) === hospitalId) : null;
+          if (found) {
+            lat = Number(found.lat);
+            lng = Number(found.lng);
+          }
+        }
+      }
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        lat = 23.7392;
+        lng = 90.3948;
+      }
+
+      const mapDonorRows = (rows) =>
+        (rows || [])
+          .filter((r) => {
+            if (!includeCompatible && bg && r.blood_group !== bg) return false;
+            if (eligibleOnly && r.is_eligible === false) return false;
+            return Number.isFinite(Number(r.lat_fuzzed)) && Number.isFinite(Number(r.lng_fuzzed));
+          })
+          .map((r) => {
+            const isFemale = r.gender === 'female';
+            return {
+              donorId: r.donor_id,
+              donorRef:
+                r.name_masked ||
+                (isFemale ? `Verified Female Donor #${1000 + Number(r.donor_id)}` : `Donor #${1000 + Number(r.donor_id)}`),
+              bloodGroup: r.blood_group,
+              isExactMatch: bg ? r.blood_group === bg : true,
+              areaName: r.area_name || 'Bangladesh',
+              lat: Number(r.lat_fuzzed),
+              lng: Number(r.lng_fuzzed),
+              distanceKm: Number(r.distance_km ?? 0),
+              eligible: Boolean(r.is_eligible),
+              isVerifiedUser: Boolean(r.verified_group_badge),
+              verifiedGroupBadge: Boolean(r.verified_group_badge),
+              successfulDonations: Number(r.successful_donations ?? 0),
+              rankScore: Number(r.rank_score ?? 0),
+              girlsPrivacyShield: isFemale,
+              warningsCount: 0,
+            };
+          });
+
+      const radiiToTry = [initialRadiusKm];
+      if (initialRadiusKm < 15) radiiToTry.push(15);
+      if (initialRadiusKm < 25) radiiToTry.push(25);
+      radiiToTry.push(50);
+
+      let donors = [];
+      let effectiveRadiusKm = initialRadiusKm;
+      for (const rKm of radiiToTry) {
+        const { data, error } = await client.rpc('search_donors_safe', {
+          p_blood_group: bg || null,
+          p_lat: lat,
+          p_lng: lng,
+          p_radius_km: rKm,
+        });
+        if (error) throw new Error(error.message);
+        effectiveRadiusKm = rKm;
+        donors = mapDonorRows(data);
+        if (donors.length > 0) break;
+      }
+
+      return {
+        center: { lat, lng },
+        radiusKm: Math.min(25, effectiveRadiusKm),
+        initialRadiusKm,
+        bfsExpanded: effectiveRadiusKm > initialRadiusKm,
+        donors,
+        count: donors.length,
+      };
     }
 
     const notifyMatch = pathname.match(/^\/donors\/(\d+)\/notify$/);
@@ -615,11 +717,23 @@ window.RaktoSupabaseApi = (() => {
 
     if (pathname === '/requests' && method === 'POST') {
       const user = await requireAppUser();
-      const numericUserId = Number(user.id);
+      let numericUserId = Number(user.id);
       if (!Number.isFinite(numericUserId)) {
-        throw new Error('User profile is still syncing. Please sign out and sign in again.');
+        try {
+          const { data: ensuredRow } = await client.rpc('ensure_app_user');
+          if (ensuredRow?.id) numericUserId = Number(ensuredRow.id);
+        } catch {
+          // Fall through to error
+        }
       }
-      await client.from('requesters').upsert({ user_id: numericUserId }, { onConflict: 'user_id' }).catch(() => null);
+      if (!Number.isFinite(numericUserId)) {
+        throw new Error('User profile is still syncing. Please run the latest Supabase migration (007) or sign out and sign in again.');
+      }
+      try {
+        await client.from('requesters').upsert({ user_id: numericUserId }, { onConflict: 'user_id' });
+      } catch {
+        // Ignore requester upsert errors
+      }
 
       const hospId = body.hospitalId ? Number(body.hospitalId) : null;
       let hospInfo = null;
