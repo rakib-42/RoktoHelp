@@ -939,17 +939,62 @@ window.RaktoSupabaseApi = (() => {
       const reqId = Number(donateMatch[1]);
       const user = await requireAppUser();
       if (!user.donor) throw new Error('Please complete your donor profile first.');
-      const { data: alert, error } = await client
+
+      const { data: reqRow, error: reqErr } = await client
+        .from('blood_requests')
+        .select('id, status, current_radius_km, requester_id')
+        .eq('id', reqId)
+        .maybeSingle();
+      if (reqErr) throw new Error(reqErr.message);
+      if (!reqRow) throw new Error('Blood request not found.');
+      if (reqRow.status !== 'open') throw new Error('This blood request is no longer open.');
+      if (Number(reqRow.requester_id) === Number(user.id)) {
+        throw new Error('You cannot donate to your own blood request.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const deadlineIso = new Date(Date.now() + 15 * 60000).toISOString();
+      const tokenExpiresIso = new Date(Date.now() + 24 * 3600000).toISOString();
+
+      const { data: existingAlert } = await client
         .from('request_alerts')
-        .insert({
-          request_id: reqId,
-          donor_id: user.id,
-          status: 'accepted',
-          responded_at: new Date().toISOString(),
-        })
-        .select()
-        .single();
-      if (error) throw new Error(error.message);
+        .select('*')
+        .eq('request_id', reqId)
+        .eq('donor_id', user.id)
+        .maybeSingle();
+
+      let alert;
+      if (existingAlert) {
+        const { data: updated, error: updErr } = await client
+          .from('request_alerts')
+          .update({ status: 'accepted', responded_at: nowIso })
+          .eq('id', existingAlert.id)
+          .select()
+          .single();
+        if (updErr) throw new Error(updErr.message);
+        alert = updated;
+      } else {
+        const { data: inserted, error: insErr } = await client
+          .from('request_alerts')
+          .insert({
+            request_id: reqId,
+            donor_id: user.id,
+            batch_no: 1,
+            radius_km: Number(reqRow.current_radius_km ?? 5),
+            rank_position: 1,
+            status: 'accepted',
+            sent_at: nowIso,
+            responded_at: nowIso,
+            response_deadline: deadlineIso,
+            token_hash: crypto.randomUUID(),
+            token_expires_at: tokenExpiresIso,
+          })
+          .select()
+          .single();
+        if (insErr) throw new Error(insErr.message);
+        alert = inserted;
+      }
+
       // Auto-unhide contact info when donor agrees to donate
       await client.from('users').update({ show_phone: true, show_email: true }).eq('id', user.id);
       return { alert };

@@ -93,7 +93,7 @@ BEGIN
   inserted AS (
     INSERT INTO public.request_alerts (
       request_id, donor_id, batch_no, radius_km, rank_position,
-      status, sent_at, response_deadline
+      status, sent_at, response_deadline, token_hash, token_expires_at
     )
     SELECT
       v_req.id,
@@ -103,7 +103,9 @@ BEGIN
       r.rnk,
       'sent',
       NOW(),
-      NOW() + INTERVAL '15 minutes'
+      NOW() + INTERVAL '15 minutes',
+      md5(random()::text || clock_timestamp()::text || r.c_donor_id::text),
+      NOW() + INTERVAL '24 hours'
     FROM ranked r
     ON CONFLICT (request_id, donor_id) DO NOTHING
     RETURNING public.request_alerts.id, public.request_alerts.donor_id
