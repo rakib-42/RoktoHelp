@@ -137,8 +137,11 @@ export default {
       const includeDrafts = url.searchParams.get('includeDrafts') === 'true';
       if (includeDrafts) {
         const admin = await verifySupabaseAdmin(request, normalizedEnv);
-        if (!admin) {
-          return jsonResponse({ error: 'Admin access required' }, 403);
+        if (!admin?.ok) {
+          return jsonResponse(
+            { error: 'Admin access required', code: admin?.reason || 'ADMIN_VERIFICATION_FAILED' },
+            403
+          );
         }
         const incidents =
           (await queryAccidentIncidents(normalizedEnv, {
@@ -165,8 +168,11 @@ export default {
 
     if (url.pathname === '/api/v1/news/accidents/scan' && request.method === 'POST') {
       const admin = await verifySupabaseAdmin(request, normalizedEnv);
-      if (!admin) {
-        return jsonResponse({ error: 'Admin access required' }, 403);
+      if (!admin?.ok) {
+        return jsonResponse(
+          { error: 'Admin access required', code: admin?.reason || 'ADMIN_VERIFICATION_FAILED' },
+          403
+        );
       }
       const result = await runAccidentDetectionPipeline(normalizedEnv, {
         forceRefresh: url.searchParams.get('refresh') === 'true',
@@ -178,8 +184,11 @@ export default {
     const reviewMatch = url.pathname.match(/^\/api\/v1\/news\/accidents\/([^/]+)\/review$/);
     if (reviewMatch && request.method === 'POST') {
       const admin = await verifySupabaseAdmin(request, normalizedEnv);
-      if (!admin) {
-        return jsonResponse({ error: 'Admin access required' }, 403);
+      if (!admin?.ok) {
+        return jsonResponse(
+          { error: 'Admin access required', code: admin?.reason || 'ADMIN_VERIFICATION_FAILED' },
+          403
+        );
       }
       const body = await request.json().catch(() => ({}));
       const res = await reviewAccidentIncidentInSupabase(normalizedEnv, {

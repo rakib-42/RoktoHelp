@@ -351,7 +351,7 @@ test('Worker authorizes super_admin via SUPABASE_ANON_KEY + JWT when SUPABASE_SE
       return new Response(JSON.stringify({ error: 'Invalid token' }), { status: 401 });
     }
     if (url.startsWith('https://example.supabase.co/rest/v1/users?auth_uid=eq.')) {
-      assert.match(url, /status=eq\.active/);
+      assert.match(url, /select=id,status/);
       assert.equal(apikey, 'anon-public-key');
       if (url.includes(adminUuid)) {
         assert.equal(auth, 'Bearer admin-jwt');
@@ -418,6 +418,98 @@ test('Worker authorizes super_admin via SUPABASE_ANON_KEY + JWT when SUPABASE_SE
       {}
     );
     assert.equal(userDrafts.status, 403);
+    const userDraftsJson = await userDrafts.json();
+    assert.equal(userDraftsJson.error, 'Admin access required');
+    assert.equal(userDraftsJson.code, 'ADMIN_RECORD_NOT_FOUND');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Worker verifySupabaseAdmin returns distinct diagnostic codes for every failure reason', async () => {
+  const worker = await loadWorker();
+  const origFetch = globalThis.fetch;
+
+  try {
+    // 1. Missing Bearer token
+    let res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.60' },
+      }),
+      makeEnv(),
+      {}
+    );
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, 'MISSING_BEARER_TOKEN');
+
+    // 2. Missing SUPABASE_URL
+    res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.61', Authorization: 'Bearer jwt' },
+      }),
+      makeEnv({ SUPABASE_URL: '' }),
+      {}
+    );
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, 'MISSING_SUPABASE_URL');
+
+    // 3. Missing both SUPABASE_SERVICE_ROLE_KEY and SUPABASE_ANON_KEY
+    res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.62', Authorization: 'Bearer jwt' },
+      }),
+      makeEnv({ SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_ANON_KEY: '' }),
+      {}
+    );
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, 'MISSING_SUPABASE_KEY');
+
+    // 4. JWT rejected by /auth/v1/user
+    globalThis.fetch = async () => new Response('Unauthorized', { status: 401 });
+    res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.63', Authorization: 'Bearer bad-jwt' },
+      }),
+      makeEnv(),
+      {}
+    );
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, 'JWT_VERIFY_FAILED');
+
+    // 5. Inactive user in public.users
+    globalThis.fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'uuid-1' }), { status: 200 });
+      if (url.includes('/rest/v1/users')) return new Response(JSON.stringify([{ id: 1, status: 'banned' }]), { status: 200 });
+      return new Response('[]', { status: 200 });
+    };
+    res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.64', Authorization: 'Bearer jwt' },
+      }),
+      makeEnv(),
+      {}
+    );
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, 'USER_NOT_ACTIVE');
+
+    // 6. Admins query blocked by RLS / HTTP error
+    globalThis.fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'uuid-1' }), { status: 200 });
+      if (url.includes('/rest/v1/users')) return new Response(JSON.stringify([{ id: 1, status: 'active' }]), { status: 200 });
+      if (url.includes('/rest/v1/admins')) return new Response('Forbidden', { status: 403 });
+      return new Response('[]', { status: 200 });
+    };
+    res = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.65', Authorization: 'Bearer jwt' },
+      }),
+      makeEnv(),
+      {}
+    );
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, 'ADMINS_QUERY_FAILED');
   } finally {
     globalThis.fetch = origFetch;
   }

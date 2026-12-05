@@ -1314,7 +1314,11 @@ window.RaktoSupabaseApi = (() => {
       }
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
-        throw new Error(err.error || `Request failed (${resp.status})`);
+        const msg = err.error || `Request failed (${resp.status})`;
+        const errorObj = new Error(err.code ? `${msg} [${err.code}]` : msg);
+        errorObj.status = resp.status;
+        errorObj.code = err.code || null;
+        throw errorObj;
       }
       return resp.json();
     }
