@@ -103,6 +103,7 @@ window.RaktoSupabaseApi = (() => {
 
     let rawDonor = null;
     let isAdmin = false;
+    let adminLevel = null;
 
     if (userRow?.id) {
       const [donorRes, adminRes] = await Promise.all([
@@ -110,7 +111,16 @@ window.RaktoSupabaseApi = (() => {
         client.from('admins').select('admin_level').eq('user_id', userRow.id).maybeSingle(),
       ]);
       rawDonor = donorRes?.data || null;
-      isAdmin = Boolean(adminRes?.data || userRow.is_admin);
+      if (adminRes?.error) {
+        console.warn('[Auth] admins lookup failed:', adminRes.error.message);
+      }
+      const resolvedLevel = String(adminRes?.data?.admin_level || '').trim().toLowerCase();
+      if (['moderator', 'super_admin'].includes(resolvedLevel)) {
+        adminLevel = resolvedLevel;
+        isAdmin = true;
+      } else if (userRow.is_admin) {
+        isAdmin = true;
+      }
     }
 
     const isVerified = Boolean(authUser.email_confirmed_at || userRow?.is_verified_user);
@@ -172,6 +182,7 @@ window.RaktoSupabaseApi = (() => {
       showPhone: userRow ? Boolean(userRow.show_phone) : Boolean(meta.show_phone ?? true),
       showEmail: userRow ? Boolean(userRow.show_email) : false,
       warningsCount: userRow?.warnings_count || 0,
+      adminLevel,
       roles: {
         donor: Boolean(donor),
         requester: true,
@@ -1259,9 +1270,19 @@ window.RaktoSupabaseApi = (() => {
     }
 
     // 8. AI-Powered Automatic Accident Detection & Emergency Broadcasts
-    async function workerAdminFetch(workerPath, fetchOpts = {}) {
+    async function getValidAdminJwt(forceRefresh = false) {
+      if (forceRefresh && typeof client.auth.refreshSession === 'function') {
+        const { data: refreshed } = await client.auth.refreshSession();
+        if (refreshed?.session?.access_token) {
+          window.RaktoApi?.setAuthToken?.(refreshed.session.access_token);
+          return refreshed.session.access_token;
+        }
+      }
       const { data: sessData } = await client.auth.getSession();
-      let jwt = sessData?.session?.access_token || '';
+      const session = sessData?.session;
+      const expiresAtMs = session?.expires_at ? Number(session.expires_at) * 1000 : 0;
+      const isExpiringSoon = expiresAtMs > 0 && expiresAtMs - Date.now() < 30_000;
+      let jwt = !isExpiringSoon ? session?.access_token || '' : '';
       if (!jwt && typeof client.auth.refreshSession === 'function') {
         const { data: refreshed } = await client.auth.refreshSession();
         jwt = refreshed?.session?.access_token || '';
@@ -1269,19 +1290,54 @@ window.RaktoSupabaseApi = (() => {
       if (!jwt && window.RaktoApi?.getAuthToken) {
         jwt = window.RaktoApi.getAuthToken();
       }
-      const resp = await fetch(`/api/v1${workerPath}`, {
-        ...fetchOpts,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
-          ...(fetchOpts.headers || {}),
-        },
-      });
+      return jwt;
+    }
+
+    async function workerAdminFetch(workerPath, fetchOpts = {}) {
+      const doFetch = async (jwt) =>
+        fetch(`/api/v1${workerPath}`, {
+          ...fetchOpts,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+            ...(fetchOpts.headers || {}),
+          },
+        });
+
+      let jwt = await getValidAdminJwt(false);
+      let resp = await doFetch(jwt);
+      if (resp.status === 401 || resp.status === 403) {
+        const refreshedJwt = await getValidAdminJwt(true);
+        if (refreshedJwt && refreshedJwt !== jwt) {
+          resp = await doFetch(refreshedJwt);
+        }
+      }
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
         throw new Error(err.error || `Request failed (${resp.status})`);
       }
       return resp.json();
+    }
+
+    if (pathname === '/admin/overview' && method === 'GET') {
+      const user = await requireAppUser();
+      if (!user.roles?.admin) {
+        const err = new Error('Admin access required');
+        err.status = 403;
+        throw err;
+      }
+      const [flaggedRes, reportsRes, appealsRes, auditRes] = await Promise.all([
+        client.from('blood_requests').select('id,blood_group,status,created_at').eq('is_flagged', true).order('created_at', { ascending: false }).limit(20),
+        client.from('reports').select('id,reason,status,created_at').eq('status', 'open').order('created_at', { ascending: false }).limit(20),
+        client.from('penalties').select('id,reason,appeal_status,created_at').eq('appeal_status', 'pending').order('created_at', { ascending: false }).limit(20),
+        client.from('audit_logs').select('action,entity_type,entity_id,ip_masked,created_at').order('created_at', { ascending: false }).limit(20),
+      ]);
+      return {
+        flaggedRequests: flaggedRes.data || [],
+        openReports: reportsRes.data || [],
+        pendingAppeals: appealsRes.data || [],
+        auditLogs: auditRes.data || [],
+      };
     }
 
     if (pathname === '/news/accidents' && method === 'GET') {

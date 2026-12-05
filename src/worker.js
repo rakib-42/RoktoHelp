@@ -23,6 +23,8 @@ function buildNormalizedEnv(env) {
   return {
     ...env,
     SUPABASE_URL: normalizeSupabaseUrl(env.SUPABASE_URL),
+    SUPABASE_ANON_KEY: String(env.SUPABASE_ANON_KEY || '').trim(),
+    SUPABASE_SERVICE_ROLE_KEY: String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
   };
 }
 
@@ -138,7 +140,11 @@ export default {
         if (!admin) {
           return jsonResponse({ error: 'Admin access required' }, 403);
         }
-        const incidents = (await queryAccidentIncidents(normalizedEnv, { includeDrafts: true })) || [];
+        const incidents =
+          (await queryAccidentIncidents(normalizedEnv, {
+            includeDrafts: true,
+            authHeader: admin.authHeader,
+          })) || [];
         return jsonResponse({
           source: 'supabase_admin',
           scannedAt: new Date().toISOString(),
@@ -164,6 +170,7 @@ export default {
       }
       const result = await runAccidentDetectionPipeline(normalizedEnv, {
         forceRefresh: url.searchParams.get('refresh') === 'true',
+        authHeader: admin.authHeader,
       });
       return jsonResponse(result);
     }
@@ -179,6 +186,7 @@ export default {
         id: reviewMatch[1],
         decision: body.decision,
         adminUserId: admin.userId,
+        authHeader: admin.authHeader,
       });
       if (res.error) return jsonResponse({ error: res.error }, res.status);
       return jsonResponse({ incident: res.incident });

@@ -297,13 +297,24 @@ async function fetchRssFeedsCached(forceRefresh = false) {
   return { items, cached: false };
 }
 
-function supabaseHeaders(serviceRoleKey, extra = {}) {
+function supabaseHeaders(apiKey, extra = {}, authHeader = '') {
   return {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
+    apikey: apiKey,
+    Authorization: authHeader || `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
     ...extra,
   };
+}
+
+function getSupabaseRestAuth(env, userAuthHeader = '') {
+  if (!env?.SUPABASE_URL) return null;
+  if (env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { apiKey: env.SUPABASE_SERVICE_ROLE_KEY, authHeader: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` };
+  }
+  if (env.SUPABASE_ANON_KEY && userAuthHeader) {
+    return { apiKey: env.SUPABASE_ANON_KEY, authHeader: userAuthHeader };
+  }
+  return null;
 }
 
 async function fetchVerifiedHospitalsFromSupabase(env) {
@@ -379,7 +390,7 @@ export function formatIncidentForUi(row) {
   };
 }
 
-export async function runAccidentDetectionPipeline(env, { forceRefresh = false } = {}) {
+export async function runAccidentDetectionPipeline(env, { forceRefresh = false, authHeader = '' } = {}) {
   const { items, cached } = await fetchRssFeedsCached(forceRefresh);
   const now = Date.now();
   const seenTitles = new Set();
@@ -458,13 +469,16 @@ export async function runAccidentDetectionPipeline(env, { forceRefresh = false }
       broadcast_status: 'draft',
     };
 
-    if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
+    const restAuth = getSupabaseRestAuth(env, authHeader);
+    if (restAuth) {
       try {
         const res = await fetch(`${env.SUPABASE_URL}/rest/v1/accident_incidents`, {
           method: 'POST',
-          headers: supabaseHeaders(env.SUPABASE_SERVICE_ROLE_KEY, {
-            Prefer: 'resolution=ignore-duplicates,return=representation',
-          }),
+          headers: supabaseHeaders(
+            restAuth.apiKey,
+            { Prefer: 'resolution=ignore-duplicates,return=representation' },
+            restAuth.authHeader
+          ),
           body: JSON.stringify(record),
         });
         if (res.ok) {
@@ -487,14 +501,15 @@ export async function runAccidentDetectionPipeline(env, { forceRefresh = false }
   };
 }
 
-export async function queryAccidentIncidents(env, { includeDrafts = false } = {}) {
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+export async function queryAccidentIncidents(env, { includeDrafts = false, authHeader = '' } = {}) {
+  const restAuth = getSupabaseRestAuth(env, authHeader);
+  if (!restAuth) {
     return null;
   }
   const filter = includeDrafts ? '' : '&broadcast_status=eq.approved';
   const res = await fetch(
     `${env.SUPABASE_URL}/rest/v1/accident_incidents?select=*${filter}&order=created_at.desc&limit=25`,
-    { headers: supabaseHeaders(env.SUPABASE_SERVICE_ROLE_KEY) }
+    { headers: supabaseHeaders(restAuth.apiKey, {}, restAuth.authHeader) }
   );
   if (!res.ok) return null;
   const rows = await res.json();
@@ -502,16 +517,19 @@ export async function queryAccidentIncidents(env, { includeDrafts = false } = {}
 }
 
 export async function verifySupabaseAdmin(request, env) {
-  const authHeader = request.headers.get('Authorization') || '';
-  if (!authHeader.startsWith('Bearer ') || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+  const rawAuthHeader = String(request.headers.get('Authorization') || '').trim();
+  const bearerMatch = rawAuthHeader.match(/^Bearer\s+(.+)$/i);
+  const apiKey = env?.SUPABASE_SERVICE_ROLE_KEY || env?.SUPABASE_ANON_KEY || '';
+  if (!bearerMatch || !env?.SUPABASE_URL || !apiKey) {
     return null;
   }
+  const authHeader = `Bearer ${bearerMatch[1].trim()}`;
 
   // 1. Verify Supabase Auth JWT server-side to get the authenticated Auth UUID
   const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: {
       Authorization: authHeader,
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      apikey: apiKey,
     },
   });
   if (!userRes.ok) {
@@ -521,10 +539,13 @@ export async function verifySupabaseAdmin(request, env) {
   const authUser = await userRes.json().catch(() => null);
   if (!authUser?.id) return null;
 
+  const restAuth = getSupabaseRestAuth(env, authHeader);
+  if (!restAuth) return null;
+
   // 2. Retrieve internal numeric user ID from public.users using Auth UUID
   const appUserRes = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/users?auth_uid=eq.${encodeURIComponent(authUser.id)}&select=id&limit=1`,
-    { headers: supabaseHeaders(env.SUPABASE_SERVICE_ROLE_KEY) }
+    `${env.SUPABASE_URL}/rest/v1/users?auth_uid=eq.${encodeURIComponent(authUser.id)}&status=eq.active&select=id&limit=1`,
+    { headers: supabaseHeaders(restAuth.apiKey, {}, restAuth.authHeader) }
   );
   if (!appUserRes.ok) {
     console.warn('[AdminAuth] public.users lookup failed:', appUserRes.status);
@@ -533,15 +554,15 @@ export async function verifySupabaseAdmin(request, env) {
   const userRows = await appUserRes.json().catch(() => []);
   const appUser = Array.isArray(userRows) ? userRows[0] : null;
   const internalUserId = Number(appUser?.id);
-  if (!Number.isFinite(internalUserId)) {
-    console.warn('[AdminAuth] No public.users row found for auth_uid:', authUser.id);
+  if (!Number.isFinite(internalUserId) || internalUserId <= 0) {
+    console.warn('[AdminAuth] No active public.users row found for auth_uid:', authUser.id);
     return null;
   }
 
   // 3. Check public.admins using the internal numeric user ID & require moderator or super_admin
   const adminRes = await fetch(
     `${env.SUPABASE_URL}/rest/v1/admins?user_id=eq.${encodeURIComponent(internalUserId)}&select=user_id,admin_level&limit=1`,
-    { headers: supabaseHeaders(env.SUPABASE_SERVICE_ROLE_KEY) }
+    { headers: supabaseHeaders(restAuth.apiKey, {}, restAuth.authHeader) }
   );
   if (!adminRes.ok) {
     console.warn('[AdminAuth] public.admins lookup failed:', adminRes.status);
@@ -549,20 +570,26 @@ export async function verifySupabaseAdmin(request, env) {
   }
   const adminRows = await adminRes.json().catch(() => []);
   const adminRow = Array.isArray(adminRows) ? adminRows[0] : null;
-  if (!adminRow || !['moderator', 'super_admin'].includes(adminRow.admin_level)) {
+  const adminLevel = String(adminRow?.admin_level || '').trim().toLowerCase();
+  if (!['moderator', 'super_admin'].includes(adminLevel)) {
     return null;
   }
 
   return {
     userId: internalUserId,
     authUid: authUser.id,
-    adminLevel: adminRow.admin_level,
+    adminLevel,
+    authHeader,
   };
 }
 
-export async function reviewAccidentIncidentInSupabase(env, { id, decision, adminUserId }) {
+export async function reviewAccidentIncidentInSupabase(env, { id, decision, adminUserId, authHeader = '' }) {
   if (!['approve', 'verify', 'reject'].includes(decision)) {
     return { error: 'Invalid decision', status: 400 };
+  }
+  const restAuth = getSupabaseRestAuth(env, authHeader);
+  if (!restAuth) {
+    return { error: 'Supabase configuration missing', status: 500 };
   }
   const patch =
     decision === 'reject'
@@ -579,7 +606,7 @@ export async function reviewAccidentIncidentInSupabase(env, { id, decision, admi
     `${env.SUPABASE_URL}/rest/v1/accident_incidents?id=eq.${encodeURIComponent(id)}`,
     {
       method: 'PATCH',
-      headers: supabaseHeaders(env.SUPABASE_SERVICE_ROLE_KEY, { Prefer: 'return=representation' }),
+      headers: supabaseHeaders(restAuth.apiKey, { Prefer: 'return=representation' }, restAuth.authHeader),
       body: JSON.stringify(patch),
     }
   );

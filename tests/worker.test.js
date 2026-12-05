@@ -327,3 +327,98 @@ test('Worker authorizes super_admin (public.users.id=1 -> public.admins.user_id=
     globalThis.fetch = origFetch;
   }
 });
+
+test('Worker authorizes super_admin via SUPABASE_ANON_KEY + JWT when SUPABASE_SERVICE_ROLE_KEY is absent and rejects normal users', async () => {
+  const worker = await loadWorker();
+  const env = makeEnv({ SUPABASE_SERVICE_ROLE_KEY: '' });
+  const adminUuid = '11111111-1111-4111-8111-111111111111';
+  const normalUuid = '22222222-2222-4222-8222-222222222222';
+  const origFetch = globalThis.fetch;
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : input.url;
+    const auth = init.headers?.Authorization || init.headers?.authorization || '';
+    const apikey = init.headers?.apikey || '';
+
+    if (url === 'https://example.supabase.co/auth/v1/user') {
+      assert.equal(apikey, 'anon-public-key');
+      if (auth === 'Bearer admin-jwt') {
+        return new Response(JSON.stringify({ id: adminUuid }), { status: 200 });
+      }
+      if (auth === 'Bearer user-jwt') {
+        return new Response(JSON.stringify({ id: normalUuid }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'Invalid token' }), { status: 401 });
+    }
+    if (url.startsWith('https://example.supabase.co/rest/v1/users?auth_uid=eq.')) {
+      assert.match(url, /status=eq\.active/);
+      assert.equal(apikey, 'anon-public-key');
+      if (url.includes(adminUuid)) {
+        assert.equal(auth, 'Bearer admin-jwt');
+        return new Response(JSON.stringify([{ id: 1 }]), { status: 200 });
+      }
+      if (url.includes(normalUuid)) {
+        return new Response(JSON.stringify([{ id: 2 }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (url.startsWith('https://example.supabase.co/rest/v1/admins?user_id=eq.')) {
+      assert.doesNotMatch(url, new RegExp(adminUuid));
+      if (url.includes('user_id=eq.1')) {
+        return new Response(JSON.stringify([{ user_id: 1, admin_level: 'super_admin' }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (url.startsWith('https://example.supabase.co/rest/v1/accident_incidents')) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (url.startsWith('https://news.google.com/rss/')) {
+      return new Response('<rss><channel></channel></rss>', { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  };
+
+  try {
+    const adminDrafts = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'cf-connecting-ip': '198.51.100.50',
+          Authorization: 'bearer admin-jwt',
+        },
+      }),
+      env,
+      {}
+    );
+    assert.equal(adminDrafts.status, 200);
+
+    const adminScan = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents/scan?refresh=true', {
+        method: 'POST',
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'cf-connecting-ip': '198.51.100.51',
+          Authorization: 'Bearer admin-jwt',
+        },
+      }),
+      env,
+      {}
+    );
+    assert.equal(adminScan.status, 200);
+
+    const userDrafts = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'cf-connecting-ip': '198.51.100.52',
+          Authorization: 'Bearer user-jwt',
+        },
+      }),
+      env,
+      {}
+    );
+    assert.equal(userDrafts.status, 403);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

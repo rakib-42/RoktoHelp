@@ -2082,6 +2082,7 @@
       ? overviewRes.value
       : { flaggedRequests: [], openReports: [], pendingAppeals: [], auditLogs: [] };
     const incidents = accRes.status === 'fulfilled' ? accRes.value.alerts || [] : [];
+    const accError = accRes.status === 'rejected' ? accRes.reason?.message || 'Failed to load AI accident queue.' : '';
 
     el.innerHTML = `
       <div class="dash-cards">
@@ -2132,7 +2133,9 @@
                   `;
                 })
                 .join('')
-            : '<p class="muted-note">No AI-detected accident drafts in queue. Click "Scan News Now (AI)" to fetch latest Bangladesh accident news.</p>'
+            : accError
+              ? `<p class="muted-note" style="color:var(--crimson);">${esc(accError)}</p>`
+              : '<p class="muted-note">No AI-detected accident drafts in queue. Click "Scan News Now (AI)" to fetch latest Bangladesh accident news.</p>'
         }
       </div>
 
