@@ -162,6 +162,7 @@
       loadBookingCalendar();
     }
     if (viewName === 'leaderboard') loadLeaderboard();
+    if (viewName === 'donate-blood') loadDonateBloodView();
     if (viewName === 'donor') loadDonorHub();
     if (viewName === 'stats') loadStatsView();
     if (viewName === 'admin') loadAdminView();
@@ -360,8 +361,98 @@
     checkHashRoute();
   }
 
+  let realtimeNotifTimer = null;
+  function showRealtimeNotifBar(message, { urgent = false, actionLabel = 'View', onAction = null } = {}) {
+    const bar = document.getElementById('realtime-notif-bar');
+    const textEl = document.getElementById('realtime-notif-text');
+    const actionBtn = document.getElementById('realtime-notif-action-btn');
+    if (!bar || !textEl) return;
+
+    textEl.textContent = message;
+    bar.classList.toggle('is-urgent', Boolean(urgent));
+    bar.classList.remove('hidden');
+
+    if (actionBtn) {
+      if (typeof onAction === 'function') {
+        actionBtn.textContent = actionLabel;
+        actionBtn.classList.remove('hidden');
+        actionBtn.onclick = () => {
+          onAction();
+          bar.classList.add('hidden');
+        };
+      } else {
+        actionBtn.classList.add('hidden');
+        actionBtn.onclick = null;
+      }
+    }
+
+    if (realtimeNotifTimer) clearTimeout(realtimeNotifTimer);
+    realtimeNotifTimer = setTimeout(() => {
+      bar.classList.add('hidden');
+    }, 15000);
+  }
+
+  let supabaseBloodReqChannel = null;
   function connectRealtimeStream() {
-    if (window.RaktoSupabase?.isSupabaseMode()) return;
+    if (window.RaktoSupabase?.isSupabaseMode()) {
+      const sb = window.RaktoSupabase.getClient();
+      if (sb && !supabaseBloodReqChannel) {
+        supabaseBloodReqChannel = sb
+          .channel('live:blood_requests')
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'blood_requests' },
+            (payload) => {
+              const r = payload?.new || {};
+              const bg = r.blood_group || 'Blood';
+              const place = r.location_label || 'a nearby hospital';
+              showRealtimeNotifBar(`New ${bg} blood request at ${place} (${(r.urgency || 'urgent').toUpperCase()})`, {
+                urgent: r.urgency === 'critical',
+                actionLabel: 'Donate Blood',
+                onAction: () => switchView('donate-blood'),
+              });
+              loadTicker();
+              if (document.getElementById('view-donate-blood')?.classList.contains('active')) {
+                loadDonateBloodView();
+              }
+              if (document.getElementById('view-request')?.classList.contains('active')) {
+                loadTrackingList();
+              }
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'blood_requests' },
+            () => {
+              loadTicker();
+              if (document.getElementById('view-donate-blood')?.classList.contains('active')) {
+                loadDonateBloodView();
+              }
+              if (document.getElementById('view-request')?.classList.contains('active')) {
+                loadTrackingList();
+              }
+            }
+          )
+          .subscribe();
+      }
+
+      const numericUserId = Number(state.user?.id);
+      if (Number.isFinite(numericUserId)) {
+        window.RaktoSupabase.subscribeToNotifications(numericUserId, (notif) => {
+          const title = notif?.title || 'New RoktoHelp Notification';
+          const body = notif?.body ? ` — ${notif.body}` : '';
+          showRealtimeNotifBar(`${title}${body}`, {
+            urgent: notif?.type === 'alert',
+            actionLabel: 'Open Donate Blood',
+            onAction: () => switchView('donate-blood'),
+          });
+          if (document.getElementById('view-donor')?.classList.contains('active')) loadDonorHub();
+          if (document.getElementById('view-donate-blood')?.classList.contains('active')) loadDonateBloodView();
+          if (document.getElementById('view-request')?.classList.contains('active')) loadTrackingList();
+        });
+      }
+      return;
+    }
     const token = window.RaktoApi.getAccessToken();
     if (!token || typeof EventSource === 'undefined') return;
     if (state.eventSource) {
@@ -374,17 +465,32 @@
 
     es.addEventListener('requests_updated', () => {
       loadTicker();
+      showRealtimeNotifBar('Live blood request feed updated.', {
+        actionLabel: 'Donate Blood',
+        onAction: () => switchView('donate-blood'),
+      });
       if (document.getElementById('view-request')?.classList.contains('active')) {
         loadTrackingList();
       }
       if (document.getElementById('view-donor')?.classList.contains('active')) {
         loadDonorHub();
       }
+      if (document.getElementById('view-donate-blood')?.classList.contains('active')) {
+        loadDonateBloodView();
+      }
     });
 
     es.addEventListener('donor_notified', () => {
+      showRealtimeNotifBar('New emergency blood alert received!', {
+        urgent: true,
+        actionLabel: 'View Alert',
+        onAction: () => switchView('donate-blood'),
+      });
       if (document.getElementById('view-donor')?.classList.contains('active')) {
         loadDonorHub();
+      }
+      if (document.getElementById('view-donate-blood')?.classList.contains('active')) {
+        loadDonateBloodView();
       }
     });
 
@@ -927,7 +1033,7 @@
     }
   }
 
-  async function handleDonateToRequest(requestId) {
+  async function handleDonateToRequest(requestId, targetBannerId = 'home-donate-result-banner') {
     if (!state.user) {
       toast('Please sign in or register as a donor to select a blood request.', 'info');
       document.getElementById('auth-modal')?.classList.remove('hidden');
@@ -939,7 +1045,7 @@
       return;
     }
 
-    const bannerEl = document.getElementById('home-donate-result-banner');
+    const bannerEl = document.getElementById(targetBannerId) || document.getElementById('home-donate-result-banner');
     try {
       const res = await window.RaktoApi.request(`/requests/${requestId}/donate`, {
         method: 'POST',
@@ -951,30 +1057,49 @@
         return;
       }
 
-      toast('Thank you! Your blood donation pledge is confirmed.', 'success');
+      toast('Donation request sent, waiting for response.', 'success');
       if (bannerEl) {
+        const alertId = res.alert?.id || res.alertId || null;
+        const donationId = res.donation?.id || res.donationId || null;
         bannerEl.className = 'card arrival-box mt-12';
         bannerEl.innerHTML = `
           <div class="section-head">
             <div>
-              <span class="hsc-tag-green">DONATION PLEDGE CONFIRMED</span>
+              <span class="hsc-tag-green">DONATION REQUEST SENT — WAITING FOR RESPONSE</span>
               <h4>${esc(res.hospitalName || 'Selected Hospital')}</h4>
             </div>
-            <button id="home-donate-banner-close" class="icon-pill" type="button" aria-label="Dismiss">&times;</button>
+            <button id="${targetBannerId}-close" class="icon-pill" type="button" aria-label="Dismiss">&times;</button>
           </div>
+          <p class="muted-note" style="margin:6px 0;">Your donation request has been sent to the requester. You can coordinate via Encrypted Chat or confirm once you donate.</p>
           <p><strong>Requester Contact:</strong> ${esc(res.requesterContact?.contactName || 'Requester')} &bull; <a href="tel:${esc(res.requesterContact?.contactPhone || '')}">${esc(res.requesterContact?.contactPhone || '')}</a></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+            ${alertId ? `<button class="btn btn-outline btn-sm" type="button" data-banner-chat="${alertId}">Open Encrypted Chat</button>` : ''}
+            ${donationId ? `<button class="btn btn-primary btn-sm" type="button" data-banner-confirm="${donationId}">Confirm I Donated</button>` : ''}
+          </div>
           <ul class="checklist">
             ${(res.arrivalChecklist || []).map((item) => `<li>${esc(item)}</li>`).join('')}
           </ul>
         `;
-        document.getElementById('home-donate-banner-close')?.addEventListener('click', () => {
+        document.getElementById(`${targetBannerId}-close`)?.addEventListener('click', () => {
           bannerEl.classList.add('hidden');
+        });
+        bannerEl.querySelector('[data-banner-chat]')?.addEventListener('click', (e) => {
+          openChatModal(Number(e.currentTarget.getAttribute('data-banner-chat')));
+        });
+        bannerEl.querySelector('[data-banner-confirm]')?.addEventListener('click', async (e) => {
+          const donId = Number(e.currentTarget.getAttribute('data-banner-confirm'));
+          await window.RaktoApi.request(`/donations/${donId}/confirm`, {
+            method: 'POST',
+            body: JSON.stringify({ side: 'donor' }),
+          });
+          toast('Donation confirmation recorded!', 'success');
+          await Promise.allSettled([refreshCurrentUser(), loadDonorHub(), loadDonateBloodView()]);
         });
         bannerEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-      await Promise.allSettled([loadTicker(), loadStatsView(), loadDonorHub()]);
+      await Promise.allSettled([loadTicker(), loadStatsView(), loadDonorHub(), loadDonateBloodView()]);
     } catch (err) {
-      toast(err.message || 'Could not pledge to this request.', 'error');
+      toast(err.message || 'Could not send donation request.', 'error');
     }
   }
 
@@ -1452,6 +1577,194 @@
     });
   }
 
+  function renderDonateBloodOpenRequests() {
+    const listEl = document.getElementById('db-open-requests-list');
+    if (!listEl) return;
+
+    const bgFilter = document.getElementById('db-req-bg-filter')?.value || '';
+    const compatOnly = document.getElementById('db-req-compat-only')?.checked || false;
+    const myBloodGroup = state.user?.donor?.bloodGroup || state.user?.donor?.blood_group || null;
+
+    let items = (state.openRequests || []).filter((r) => r.status === 'open');
+    if (bgFilter) {
+      items = items.filter((r) => r.blood_group === bgFilter);
+    }
+    if (compatOnly && myBloodGroup) {
+      items = items.filter((r) => (COMPAT_MAP[r.blood_group] || []).includes(myBloodGroup));
+    }
+
+    if (!items.length) {
+      listEl.innerHTML = '<div class="muted-note">No matching open blood requests right now.</div>';
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((r) => {
+        const urgencyBadge =
+          r.urgency === 'critical'
+            ? '<span class="badge badge-red">Critical</span>'
+            : r.urgency === 'urgent'
+            ? '<span class="badge badge-amber">Urgent</span>'
+            : '<span class="badge badge-green">Planned</span>';
+        const neededLabel = r.needed_by ? new Date(r.needed_by).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'ASAP';
+        const isCompat = myBloodGroup ? (COMPAT_MAP[r.blood_group] || []).includes(myBloodGroup) : null;
+        return `
+          <div class="home-req-row" data-db-row="${r.id}">
+            <div class="home-req-row-main">
+              <div class="hsc-bg-pill">${esc(r.blood_group)}</div>
+              <div class="home-req-row-info">
+                <strong>${esc(r.hospital_name || r.location_label)}</strong>
+                <small>#${r.id} &bull; ${r.units_accepted ?? 0}/${r.units_needed} units &bull; Needed: ${esc(neededLabel)}</small>
+                <div class="home-req-meta">
+                  ${urgencyBadge}
+                  ${isCompat === true ? '<span class="badge badge-green">Compatible with you</span>' : ''}
+                </div>
+              </div>
+            </div>
+            <div class="home-req-actions">
+              <button class="btn btn-emerald btn-sm" type="button" data-db-donate="${r.id}">Select &amp; Donate</button>
+              <button class="btn btn-outline btn-sm" type="button" data-db-track="${r.id}">Details</button>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    listEl.querySelectorAll('[data-db-donate]').forEach((btn) => {
+      btn.addEventListener('click', () => handleDonateToRequest(Number(btn.getAttribute('data-db-donate')), 'db-donate-result-banner'));
+    });
+    listEl.querySelectorAll('[data-db-track]').forEach((btn) => {
+      btn.addEventListener('click', () => openHomeDonateModal(Number(btn.getAttribute('data-db-track'))));
+    });
+  }
+
+  async function loadDonateBloodView() {
+    const statusText = document.getElementById('donate-blood-status-text');
+    const alertsEl = document.getElementById('db-alerts-list');
+    const notifEl = document.getElementById('db-notifications-list');
+    const histEl = document.getElementById('db-history-list');
+
+    try {
+      const openRes = await window.RaktoApi.request('/requests/open');
+      state.openRequests = openRes.requests || [];
+    } catch {
+      // Keep cached openRequests
+    }
+    renderDonateBloodOpenRequests();
+
+    if (!state.user) {
+      if (statusText) statusText.textContent = 'Sign in to see your blood group, eligibility, and incoming alerts.';
+      if (alertsEl) alertsEl.innerHTML = '<p class="muted-note">Sign in to view your active alerts and confirm donations.</p>';
+      if (notifEl) notifEl.innerHTML = '';
+      if (histEl) histEl.innerHTML = '';
+      return;
+    }
+
+    const d = state.user.donor;
+    if (statusText) {
+      statusText.innerHTML = d
+        ? `Blood Group: <strong>${esc(d.bloodGroup || d.blood_group || 'O+')}</strong> &bull; Availability: <strong>${esc(d.availabilityStatus || 'available')}</strong> &bull; Eligible: <strong>${d.eligibility?.eligible !== false ? 'Yes' : `Wait until ${esc(d.eligibility?.nextEligibleDate)}`}</strong>`
+        : 'Complete your donor profile in My Profile & Hub to receive targeted blood alerts.';
+    }
+
+    const [{ alerts }, { donations, penalties }, { notifications }] = await Promise.all([
+      window.RaktoApi.request('/donor/alerts').catch(() => ({ alerts: [] })),
+      window.RaktoApi.request('/donor/history').catch(() => ({ donations: [], penalties: [] })),
+      window.RaktoApi.request('/donor/notifications').catch(() => ({ notifications: [] })),
+    ]);
+
+    if (alertsEl) {
+      alertsEl.innerHTML = !(alerts && alerts.length)
+        ? '<p class="muted-note">No active alerts yet. Select an open blood request on the left to donate.</p>'
+        : alerts
+            .map(
+              (a) => `
+          <div class="item-row">
+            <div>
+              <strong>${esc((a.urgency || 'urgent').toUpperCase())} • ${esc(a.bloodGroup)} at ${esc(a.hospitalName)}</strong>
+              <div class="muted-note">Status: ${esc(a.status)} • Radius ${a.radiusKm} km</div>
+              ${
+                a.requesterContact
+                  ? `<div style="color:var(--green);font-weight:700;">Contact: ${esc(a.requesterContact.contactName)} (${esc(a.requesterContact.contactPhone)})</div>`
+                  : ''
+              }
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${
+                ['sent', 'viewed'].includes(a.status)
+                  ? `<button class="btn btn-accept btn-sm" data-db-alert-resp="accept" data-db-alert-id="${a.alertId}">Accept</button>
+                     <button class="btn btn-outline btn-sm" data-db-alert-resp="decline" data-db-alert-id="${a.alertId}">Decline</button>`
+                  : ''
+              }
+              ${
+                a.status === 'accepted'
+                  ? `<button class="btn btn-outline btn-sm" data-db-open-chat="${a.alertId}">Encrypted Chat</button>`
+                  : ''
+              }
+              ${
+                a.donationId && a.donationStatus === 'pending' && !a.donorConfirmedAt
+                  ? `<button class="btn btn-primary btn-sm" data-db-confirm="${a.donationId}">Confirm I Donated</button>`
+                  : ''
+              }
+            </div>
+          </div>`
+            )
+            .join('');
+
+      alertsEl.querySelectorAll('[data-db-open-chat]').forEach((b) => {
+        b.addEventListener('click', () => openChatModal(Number(b.getAttribute('data-db-open-chat'))));
+      });
+      alertsEl.querySelectorAll('[data-db-alert-resp]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          await window.RaktoApi.request(`/donor/alerts/${b.getAttribute('data-db-alert-id')}/respond`, {
+            method: 'POST',
+            body: JSON.stringify({ decision: b.getAttribute('data-db-alert-resp') }),
+          });
+          await loadDonateBloodView();
+        });
+      });
+      alertsEl.querySelectorAll('[data-db-confirm]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          await window.RaktoApi.request(`/donations/${b.getAttribute('data-db-confirm')}/confirm`, {
+            method: 'POST',
+            body: JSON.stringify({ side: 'donor' }),
+          });
+          toast('Donation confirmation recorded!', 'success');
+          await Promise.allSettled([refreshCurrentUser(), loadDonateBloodView()]);
+        });
+      });
+    }
+
+    if (notifEl) {
+      notifEl.innerHTML = !(notifications && notifications.length)
+        ? '<p class="muted-note">No notifications yet.</p>'
+        : notifications
+            .slice(0, 6)
+            .map(
+              (n) => `
+          <div class="notif-card">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+              <strong>${esc(n.title)}</strong>
+              <span class="badge">${esc((n.channel || 'in_app').toUpperCase())}</span>
+            </div>
+            <pre>${esc(n.body)}</pre>
+          </div>`
+            )
+            .join('');
+    }
+
+    if (histEl) {
+      const items = [
+        ...(donations || []).map(
+          (dn) => `<div class="item-row"><span><strong>${esc(dn.blood_group || dn.blood_requests?.blood_group || '')}</strong> at ${esc(dn.hospital_name || dn.blood_requests?.hospitals?.name || dn.location_label || 'Hospital')}</span><span class="badge">${esc(dn.status)}</span></div>`
+        ),
+        ...(penalties || []).map(
+          (p) => `<div class="item-row"><span><strong>Warning/Penalty:</strong> ${esc(p.type)} (${esc(p.reason)})</span><span class="badge badge-red">${esc(p.appeal_status)}</span></div>`
+        ),
+      ];
+      histEl.innerHTML = items.length ? items.join('') : '<p class="muted-note">No past donations recorded yet.</p>';
+    }
+  }
+
   async function loadDonorHub() {
     const prompt = document.getElementById('donor-auth-prompt');
     const content = document.getElementById('donor-dashboard-content');
@@ -1801,6 +2114,23 @@
         document.querySelector('.auth-tab[data-auth-tab="register"]')?.click();
       }
     });
+    document.getElementById('realtime-notif-close-btn')?.addEventListener('click', () => {
+      document.getElementById('realtime-notif-bar')?.classList.add('hidden');
+    });
+
+    document.getElementById('donate-blood-refresh-btn')?.addEventListener('click', loadDonateBloodView);
+    document.getElementById('donate-blood-profile-btn')?.addEventListener('click', () => switchView('donor'));
+    document.getElementById('db-req-bg-filter')?.addEventListener('change', renderDonateBloodOpenRequests);
+    document.getElementById('db-req-compat-only')?.addEventListener('change', (e) => {
+      const myBg = state.user?.donor?.bloodGroup || state.user?.donor?.blood_group;
+      if (e.target.checked && !myBg) {
+        e.target.checked = false;
+        toast('Sign in as a donor to filter by your blood group compatibility.', 'info');
+        return;
+      }
+      renderDonateBloodOpenRequests();
+    });
+
     document.getElementById('home-req-bg-filter')?.addEventListener('change', renderHomeDonateRequests);
     document.getElementById('home-req-compat-only')?.addEventListener('change', (e) => {
       const myBg = state.user?.donor?.bloodGroup || state.user?.donor?.blood_group;
@@ -2535,12 +2865,20 @@
           const alertId = Number(state.activeChatAlertId);
           const { data: alertRow, error: alertErr } = await sb
             .from('request_alerts')
-            .select('id, request_id, donor_id, blood_requests(requester_id)')
+            .select('id, request_id, donor_id, status, blood_requests(requester_id)')
             .eq('id', alertId)
             .single();
           if (alertErr || !alertRow) throw new Error('Chat channel not found.');
-          const myId = state.user?.id;
-          const isDonor = alertRow.donor_id === myId;
+          if (alertRow.status !== 'accepted') {
+            throw new Error('Encrypted chat opens only after the alert is accepted.');
+          }
+          let myId = Number(state.user?.id);
+          if (!Number.isFinite(myId)) {
+            const { data: ensured } = await sb.rpc('ensure_app_user');
+            if (ensured?.id) myId = Number(ensured.id);
+          }
+          if (!Number.isFinite(myId)) throw new Error('User profile is still syncing. Please refresh.');
+          const isDonor = Number(alertRow.donor_id) === myId;
           const senderRole = isDonor ? 'donor' : 'requester';
           const recipientUserId = isDonor ? alertRow.blood_requests?.requester_id : alertRow.donor_id;
           const { error: insertErr } = await sb.from('chat_messages').insert({
@@ -2612,7 +2950,7 @@
           messages: (rows || []).map((m) => ({
             id: m.id,
             senderRole: m.sender_role,
-            isMine: m.sender_id === state.user?.id,
+            isMine: Number(m.sender_id) === Number(state.user?.id),
             text: m.message_text,
             createdAt: m.created_at,
           })),

@@ -975,7 +975,7 @@ window.RaktoSupabaseApi = (() => {
 
       const { data: reqRow, error: reqErr } = await client
         .from('blood_requests')
-        .select('id, status, current_radius_km, requester_id')
+        .select('id, status, current_radius_km, requester_id, contact_name, contact_phone, location_label, hospitals(id, name)')
         .eq('id', reqId)
         .maybeSingle();
       if (reqErr) throw new Error(reqErr.message);
@@ -1028,24 +1028,72 @@ window.RaktoSupabaseApi = (() => {
         alert = inserted;
       }
 
+      // Ensure a pending donation record exists for dual-sided confirmation
+      let donation = null;
+      const { data: existingDon } = await client
+        .from('donations')
+        .select('*')
+        .eq('alert_id', alert.id)
+        .maybeSingle();
+      if (existingDon) {
+        donation = existingDon;
+      } else {
+        const { data: insDon } = await client
+          .from('donations')
+          .insert({
+            alert_id: alert.id,
+            request_id: reqId,
+            donor_id: numericUserId,
+            status: 'pending',
+          })
+          .select()
+          .maybeSingle();
+        donation = insDon || null;
+      }
+
       // Auto-unhide contact info when donor agrees to donate
       await client.from('users').update({ show_phone: true, show_email: true }).eq('id', numericUserId);
-      return { alert };
+      return {
+        alert,
+        donation,
+        hospitalName: reqRow.hospitals?.name || reqRow.location_label || 'Hospital',
+        requesterContact: {
+          contactName: reqRow.contact_name || 'Requester',
+          contactPhone: reqRow.contact_phone || '',
+        },
+        arrivalChecklist: [
+          'Carry a valid photo ID when visiting the hospital',
+          'Eat a light meal and stay hydrated before donating',
+          'Use Encrypted Chat or call the requester upon arrival',
+        ],
+      };
     }
 
     // 6. Donor Alerts, History & Notifications
     if (pathname === '/donor/alerts' && method === 'GET') {
       const user = await requireAppUser();
-      if (!user.donor) return { alerts: [] };
+      const numericUserId = Number(user.id);
+      if (!Number.isFinite(numericUserId)) return { alerts: [] };
       const { data, error } = await client
         .from('request_alerts')
         .select('*, blood_requests(*, hospitals(id, name))')
-        .eq('donor_id', user.id)
-        .order('created_at', { ascending: false });
+        .eq('donor_id', numericUserId)
+        .order('id', { ascending: false });
       if (error) throw new Error(error.message);
+      const alertRows = data || [];
+      const alertIds = alertRows.map((a) => a.id);
+      let donationByAlert = new Map();
+      if (alertIds.length) {
+        const { data: donRows } = await client
+          .from('donations')
+          .select('*')
+          .in('alert_id', alertIds);
+        donationByAlert = new Map((donRows || []).map((d) => [Number(d.alert_id), d]));
+      }
       return {
-        alerts: (data || []).map((a) => {
+        alerts: alertRows.map((a) => {
           const r = a.blood_requests || {};
+          const don = donationByAlert.get(Number(a.id));
           return {
             alertId: a.id,
             requestId: a.request_id,
@@ -1054,6 +1102,10 @@ window.RaktoSupabaseApi = (() => {
             urgency: r.urgency || 'urgent',
             bloodGroup: r.blood_group || '',
             hospitalName: r.hospitals?.name || r.location_label || 'Hospital',
+            donationId: don?.id || null,
+            donationStatus: don?.status || 'pending',
+            donorConfirmedAt: don?.donor_confirmed_at || null,
+            requesterConfirmedAt: don?.requester_confirmed_at || null,
             requesterContact:
               a.status === 'accepted'
                 ? {
@@ -1094,6 +1146,7 @@ window.RaktoSupabaseApi = (() => {
     if (alertRespondMatch && method === 'POST') {
       const alertId = Number(alertRespondMatch[1]);
       const user = await requireAppUser();
+      const numericUserId = Number(user.id);
       const decision = body.decision || body.action;
       const status = decision === 'accept' ? 'accepted' : 'declined';
       const { data, error } = await client
@@ -1104,9 +1157,36 @@ window.RaktoSupabaseApi = (() => {
         .single();
       if (error) throw new Error(error.message);
       if (status === 'accepted') {
-        await client.from('users').update({ show_phone: true, show_email: true }).eq('id', user.id);
+        const { data: existingDon } = await client
+          .from('donations')
+          .select('id')
+          .eq('alert_id', data.id)
+          .maybeSingle();
+        if (!existingDon) {
+          await client.from('donations').insert({
+            alert_id: data.id,
+            request_id: data.request_id,
+            donor_id: numericUserId,
+            status: 'pending',
+          });
+        }
+        await client.from('users').update({ show_phone: true, show_email: true }).eq('id', numericUserId);
       }
       return { alert: data };
+    }
+
+    const donationConfirmMatch = pathname.match(/^\/donations\/(\d+)\/confirm$/);
+    if (donationConfirmMatch && method === 'POST') {
+      const donationId = Number(donationConfirmMatch[1]);
+      await requireAppUser();
+      const side = body.side === 'requester' ? 'requester' : 'donor';
+      const { data, error } = await client.rpc('confirm_donation', {
+        p_donation_id: donationId,
+        p_side: side,
+        p_no_show: Boolean(body.noShow),
+      });
+      if (error) throw new Error(error.message);
+      return { donation: data };
     }
 
     // 7. Chat Messages (RLS-protected + Realtime)
@@ -1125,11 +1205,22 @@ window.RaktoSupabaseApi = (() => {
     if (chatMatch && method === 'POST') {
       const alertId = Number(chatMatch[1]);
       const user = await requireAppUser();
+      const myId = Number(user.id);
+      const { data: alertRow, error: alertErr } = await client
+        .from('request_alerts')
+        .select('id, request_id, donor_id, status')
+        .eq('id', alertId)
+        .single();
+      if (alertErr || !alertRow) throw new Error('Chat channel not found.');
+      if (alertRow.status !== 'accepted') throw new Error('Encrypted chat opens after the alert is accepted.');
+      const senderRole = Number(alertRow.donor_id) === myId ? 'donor' : 'requester';
       const { data, error } = await client
         .from('chat_messages')
         .insert({
           alert_id: alertId,
-          sender_user_id: user.id,
+          request_id: alertRow.request_id,
+          sender_id: myId,
+          sender_role: senderRole,
           message_text: String(body.message || '').trim(),
         })
         .select()

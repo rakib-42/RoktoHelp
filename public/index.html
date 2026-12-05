@@ -130,6 +130,10 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
           <span data-i18n="navRequest">Blood Requests</span>
         </button>
+        <button class="nav-btn" data-nav="donate-blood">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+          <span data-i18n="navDonateBlood">Donate Blood</span>
+        </button>
         <button class="nav-btn" data-nav="leaderboard">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
           <span data-i18n="navLeaderboard">Leaderboard</span>
@@ -221,6 +225,21 @@
           <path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18" />
         </svg>
         <span>24/7 HOSPITAL DISPATCH</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real-Time Live Notification Bar -->
+  <div id="realtime-notif-bar" class="realtime-notif-bar hidden" role="region" aria-label="Real-time notifications" aria-live="polite">
+    <div class="realtime-notif-inner">
+      <div class="realtime-notif-badge">
+        <span class="pulse-dot"></span>
+        <span>LIVE ALERT</span>
+      </div>
+      <div id="realtime-notif-text" class="realtime-notif-text"></div>
+      <div class="realtime-notif-actions">
+        <button id="realtime-notif-action-btn" class="btn btn-emerald btn-sm hidden" type="button">View</button>
+        <button id="realtime-notif-close-btn" class="icon-pill" type="button" aria-label="Dismiss notification">&times;</button>
       </div>
     </div>
   </div>
@@ -749,6 +768,75 @@
           <div id="booking-calendar-day-detail" class="calendar-day-detail">
             <p class="muted-note">Select a date on the calendar to inspect or create a future blood booking.</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: DONATE BLOOD (DEDICATED DONOR WORKSPACE) -->
+    <section id="view-donate-blood" class="view">
+      <div class="view-hero-bar view-hero-emerald">
+        <div class="view-hero-copy">
+          <h3>Donate Blood &amp; Respond to Live Requests</h3>
+          <p>Browse urgent hospital requests, send a donation offer, chat securely with families, and confirm completed donations.</p>
+        </div>
+        <div class="view-hero-pills">
+          <span class="accent-pill accent-pill-emerald">Real-Time Alerts</span>
+          <span class="accent-pill accent-pill-sky">Encrypted Chat</span>
+        </div>
+      </div>
+
+      <div id="donate-blood-status-bar" class="panel mb-16">
+        <div class="section-head" style="flex-wrap:wrap;gap:12px;">
+          <div>
+            <h3 style="margin:0;">Your Donor Readiness</h3>
+            <p id="donate-blood-status-text" class="muted-note" style="margin:4px 0 0;">Sign in to see your blood group, eligibility, and incoming alerts.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="donate-blood-refresh-btn" class="btn btn-outline btn-sm" type="button">Refresh</button>
+            <button id="donate-blood-profile-btn" class="btn btn-emerald btn-sm" type="button">Donor Profile &amp; Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel panel-accent-crimson">
+          <div class="section-head">
+            <div>
+              <h3>Open Blood Requests Near You</h3>
+              <p class="muted-note">Click <strong>Select &amp; Donate</strong> to send your donation request and open encrypted chat.</p>
+            </div>
+          </div>
+          <div class="home-req-filters" style="margin-bottom:12px;">
+            <select id="db-req-bg-filter" aria-label="Filter open requests by blood group">
+              <option value="">All Blood Groups</option>
+              <option>O+</option><option>O-</option>
+              <option>A+</option><option>A-</option>
+              <option>B+</option><option>B-</option>
+              <option>AB+</option><option>AB-</option>
+            </select>
+            <label class="checkbox-inline" style="margin:0;">
+              <input type="checkbox" id="db-req-compat-only" />
+              <span>Compatible with my blood group</span>
+            </label>
+          </div>
+          <div id="db-donate-result-banner" class="hidden"></div>
+          <div id="db-open-requests-list" class="stack-list"></div>
+        </div>
+
+        <div class="panel panel-accent-emerald">
+          <div class="section-head">
+            <div>
+              <h3>My Active Alerts &amp; Confirmations</h3>
+              <p class="muted-note">Accept alerts, open Encrypted Chat, or click <strong>Confirm I Donated</strong> after donating.</p>
+            </div>
+          </div>
+          <div id="db-alerts-list" class="stack-list"></div>
+
+          <h4 class="mt-16">Live Notifications</h4>
+          <div id="db-notifications-list" class="stack-list"></div>
+
+          <h4 class="mt-16">Donation History</h4>
+          <div id="db-history-list" class="stack-list"></div>
         </div>
       </div>
     </section>

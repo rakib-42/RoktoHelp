@@ -3157,3 +3157,54 @@ body.night-duty .accent-pill-red { color: #FDA4AF; }
   background: var(--emerald);
   color: #fff;
 }
+
+
+/* Real-time Notification Bar */
+.realtime-notif-bar {
+  background: linear-gradient(90deg, rgba(15, 76, 68, 0.96), rgba(9, 47, 43, 0.98));
+  color: #f4fbf8;
+  border-bottom: 1px solid rgba(184, 229, 213, 0.25);
+  box-shadow: 0 8px 20px rgba(9, 47, 43, 0.18);
+  animation: slideDownFade 0.25s ease-out;
+}
+.realtime-notif-bar.is-urgent {
+  background: linear-gradient(90deg, rgba(164, 22, 35, 0.96), rgba(98, 12, 24, 0.98));
+}
+.realtime-notif-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.realtime-notif-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.realtime-notif-text {
+  flex: 1;
+  min-width: 200px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.realtime-notif-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+@keyframes slideDownFade {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
