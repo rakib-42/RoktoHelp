@@ -1261,7 +1261,14 @@ window.RaktoSupabaseApi = (() => {
     // 8. AI-Powered Automatic Accident Detection & Emergency Broadcasts
     async function workerAdminFetch(workerPath, fetchOpts = {}) {
       const { data: sessData } = await client.auth.getSession();
-      const jwt = sessData?.session?.access_token || '';
+      let jwt = sessData?.session?.access_token || '';
+      if (!jwt && typeof client.auth.refreshSession === 'function') {
+        const { data: refreshed } = await client.auth.refreshSession();
+        jwt = refreshed?.session?.access_token || '';
+      }
+      if (!jwt && window.RaktoApi?.getAuthToken) {
+        jwt = window.RaktoApi.getAuthToken();
+      }
       const resp = await fetch(`/api/v1${workerPath}`, {
         ...fetchOpts,
         headers: {

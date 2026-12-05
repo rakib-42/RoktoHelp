@@ -506,25 +506,58 @@ export async function verifySupabaseAdmin(request, env) {
   if (!authHeader.startsWith('Bearer ') || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     return null;
   }
+
+  // 1. Verify Supabase Auth JWT server-side to get the authenticated Auth UUID
   const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: {
       Authorization: authHeader,
       apikey: env.SUPABASE_SERVICE_ROLE_KEY,
     },
   });
-  if (!userRes.ok) return null;
-  const authUser = await userRes.json();
+  if (!userRes.ok) {
+    console.warn('[AdminAuth] /auth/v1/user rejected token:', userRes.status);
+    return null;
+  }
+  const authUser = await userRes.json().catch(() => null);
   if (!authUser?.id) return null;
 
+  // 2. Retrieve internal numeric user ID from public.users using Auth UUID
   const appUserRes = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/users?auth_uid=eq.${encodeURIComponent(authUser.id)}&select=id,admins(user_id)&limit=1`,
+    `${env.SUPABASE_URL}/rest/v1/users?auth_uid=eq.${encodeURIComponent(authUser.id)}&select=id&limit=1`,
     { headers: supabaseHeaders(env.SUPABASE_SERVICE_ROLE_KEY) }
   );
-  if (!appUserRes.ok) return null;
-  const rows = await appUserRes.json();
-  const appUser = rows?.[0];
-  if (!appUser || !appUser.admins) return null;
-  return { userId: appUser.id, authUid: authUser.id };
+  if (!appUserRes.ok) {
+    console.warn('[AdminAuth] public.users lookup failed:', appUserRes.status);
+    return null;
+  }
+  const userRows = await appUserRes.json().catch(() => []);
+  const appUser = Array.isArray(userRows) ? userRows[0] : null;
+  const internalUserId = Number(appUser?.id);
+  if (!Number.isFinite(internalUserId)) {
+    console.warn('[AdminAuth] No public.users row found for auth_uid:', authUser.id);
+    return null;
+  }
+
+  // 3. Check public.admins using the internal numeric user ID & require moderator or super_admin
+  const adminRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/admins?user_id=eq.${encodeURIComponent(internalUserId)}&select=user_id,admin_level&limit=1`,
+    { headers: supabaseHeaders(env.SUPABASE_SERVICE_ROLE_KEY) }
+  );
+  if (!adminRes.ok) {
+    console.warn('[AdminAuth] public.admins lookup failed:', adminRes.status);
+    return null;
+  }
+  const adminRows = await adminRes.json().catch(() => []);
+  const adminRow = Array.isArray(adminRows) ? adminRows[0] : null;
+  if (!adminRow || !['moderator', 'super_admin'].includes(adminRow.admin_level)) {
+    return null;
+  }
+
+  return {
+    userId: internalUserId,
+    authUid: authUser.id,
+    adminLevel: adminRow.admin_level,
+  };
 }
 
 export async function reviewAccidentIncidentInSupabase(env, { id, decision, adminUserId }) {

@@ -220,3 +220,110 @@ test('Worker protects admin-only /api/v1/news/accidents/scan and /review endpoin
   );
   assert.equal(draftsRes.status, 403);
 });
+
+test('Worker authorizes super_admin (public.users.id=1 -> public.admins.user_id=1) and rejects non-admin for news & AI scan', async () => {
+  const worker = await loadWorker();
+  const env = makeEnv();
+  const adminUuid = '11111111-1111-4111-8111-111111111111';
+  const normalUuid = '22222222-2222-4222-8222-222222222222';
+  const origFetch = globalThis.fetch;
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : input.url;
+    if (url === 'https://example.supabase.co/auth/v1/user') {
+      const auth = init.headers?.Authorization || init.headers?.authorization || '';
+      if (auth === 'Bearer admin-jwt') {
+        return new Response(JSON.stringify({ id: adminUuid, email: 'admin@roktohelp.demo' }), { status: 200 });
+      }
+      if (auth === 'Bearer user-jwt') {
+        return new Response(JSON.stringify({ id: normalUuid, email: 'user@roktohelp.demo' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'Invalid token' }), { status: 401 });
+    }
+    if (url.startsWith('https://example.supabase.co/rest/v1/users?auth_uid=eq.')) {
+      if (url.includes(adminUuid)) {
+        return new Response(JSON.stringify([{ id: 1 }]), { status: 200 });
+      }
+      if (url.includes(normalUuid)) {
+        return new Response(JSON.stringify([{ id: 2 }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (url.startsWith('https://example.supabase.co/rest/v1/admins?user_id=eq.')) {
+      // Ensure we never query with the UUID directly
+      assert.doesNotMatch(url, new RegExp(adminUuid));
+      if (url.includes('user_id=eq.1')) {
+        return new Response(JSON.stringify([{ user_id: 1, admin_level: 'super_admin' }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (url.startsWith('https://example.supabase.co/rest/v1/accident_incidents')) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (url.startsWith('https://news.google.com/rss/')) {
+      return new Response('<rss><channel></channel></rss>', { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  };
+
+  try {
+    // 1. Admin succeeds on GET /news/accidents?includeDrafts=true
+    const adminDrafts = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'cf-connecting-ip': '198.51.100.40',
+          Authorization: 'Bearer admin-jwt',
+        },
+      }),
+      env,
+      {}
+    );
+    assert.equal(adminDrafts.status, 200);
+
+    // 2. Admin succeeds on POST /news/accidents/scan
+    const adminScan = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents/scan?refresh=true', {
+        method: 'POST',
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'cf-connecting-ip': '198.51.100.41',
+          Authorization: 'Bearer admin-jwt',
+        },
+      }),
+      env,
+      {}
+    );
+    assert.equal(adminScan.status, 200);
+
+    // 3. Non-admin gets 403 on both
+    const userDrafts = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'cf-connecting-ip': '198.51.100.42',
+          Authorization: 'Bearer user-jwt',
+        },
+      }),
+      env,
+      {}
+    );
+    assert.equal(userDrafts.status, 403);
+
+    const userScan = await worker.fetch(
+      new Request('https://roktohelp.com/api/v1/news/accidents/scan?refresh=true', {
+        method: 'POST',
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'cf-connecting-ip': '198.51.100.43',
+          Authorization: 'Bearer user-jwt',
+        },
+      }),
+      env,
+      {}
+    );
+    assert.equal(userScan.status, 403);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
