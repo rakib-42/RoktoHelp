@@ -98,6 +98,37 @@ CREATE POLICY "admins_select_own" ON public.admins
   FOR SELECT TO authenticated
   USING (user_id = public.current_app_user_id() OR public.is_admin());
 
+-- Helper functions (SECURITY DEFINER so RLS policies don't recurse)
+CREATE OR REPLACE FUNCTION public.is_request_alert_donor(p_request_id BIGINT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.request_alerts ra
+    WHERE ra.request_id = p_request_id
+      AND ra.donor_id = public.current_app_user_id()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_blood_request_owner(p_request_id BIGINT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.blood_requests r
+    WHERE r.id = p_request_id
+      AND r.requester_id = public.current_app_user_id()
+  );
+$$;
+
 -- 5. Blood Requests
 CREATE POLICY "requests_select_open_or_own" ON public.blood_requests
   FOR SELECT TO anon, authenticated
@@ -105,11 +136,7 @@ CREATE POLICY "requests_select_open_or_own" ON public.blood_requests
     status = 'open'
     OR requester_id = public.current_app_user_id()
     OR public.is_admin()
-    OR EXISTS (
-      SELECT 1 FROM public.request_alerts ra
-      WHERE ra.request_id = blood_requests.id
-        AND ra.donor_id = public.current_app_user_id()
-    )
+    OR public.is_request_alert_donor(id)
   );
 
 CREATE POLICY "requests_insert_own" ON public.blood_requests
@@ -126,10 +153,7 @@ CREATE POLICY "alerts_select_participant" ON public.request_alerts
   FOR SELECT TO authenticated
   USING (
     donor_id = public.current_app_user_id()
-    OR EXISTS (
-      SELECT 1 FROM public.blood_requests r
-      WHERE r.id = request_alerts.request_id AND r.requester_id = public.current_app_user_id()
-    )
+    OR public.is_blood_request_owner(request_id)
     OR public.is_admin()
   );
 
