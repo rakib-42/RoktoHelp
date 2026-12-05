@@ -103,6 +103,35 @@ The repository includes `render.yaml` and a `/api/v1/health` health-check endpoi
 
 ---
 
+## AI-Powered Automatic Accident Detection & Emergency Broadcasting (100% Free Tier)
+
+RoktoHelp integrates automated Bangladesh accident news monitoring into the existing Emergency Broadcast System without any paid AI or server APIs:
+
+- **Google News RSS (EN & বাংলা)** (`src/worker-news.js`, `src/services/newsAccidentService.js`): Fetches Bangladesh road/trauma/fire accident headlines every **15 minutes** via Cloudflare Cron Triggers (`*/15 * * * *`), with **10-minute** RSS caching and SHA-256 `article_url_hash` deduplication.
+- **Cloudflare Workers AI (`env.AI`)**: Uses free-tier `@cf/meta/llama-3.1-8b-instruct` (overrideable via `WORKERS_AI_MODEL`) to classify medical emergencies, extract location, severity (`critical`/`urgent`/`moderate`), blood likelihood, and EN/বাংলা one-sentence summaries. Falls back gracefully to deterministic heuristics if free-tier neurons are exhausted.
+- **Verified Hospital Matching**: Reuses the verified `hospitals` database to attach real hospital names, addresses, and help-desk / blood-bank numbers (never inventing fake phone numbers).
+- **Admin Approval & Ticker Integration**: New AI detections are saved to `accident_incidents` as `draft` (`unverified`) and reviewed in **Admin → AI Accident Broadcast Queue** (`Approve`, `Verify & Approve`, `Reject`, or `Scan News Now (AI)`). Approved alerts appear in the existing **Emergency Ticker** and **Accident Alert Modal** alongside manual blood requests.
+
+### Setup & Deployment (Cloudflare Workers + Supabase)
+
+1. **Apply the Supabase migration** in Supabase SQL Editor (or `supabase db push`):
+   - Run `supabase/migrations/20261205000014_accident_incidents.sql` to create `public.accident_incidents` with deduplication (`article_url_hash UNIQUE`) and RLS policies.
+2. **Configure Cloudflare Worker secrets & bindings** (`wrangler.jsonc` already includes `"ai": { "binding": "AI" }` and `"triggers": { "crons": ["*/15 * * * *"] }`):
+   ```powershell
+   npx wrangler secret put SUPABASE_URL
+   npx wrangler secret put SUPABASE_ANON_KEY
+   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+   npx wrangler secret put RESEND_API_KEY
+   ```
+   Optional non-secret variable in `wrangler.jsonc` / dashboard: `WORKERS_AI_MODEL` (defaults to `@cf/meta/llama-3.1-8b-instruct`).
+3. **Deploy to Cloudflare Workers**:
+   ```powershell
+   node scripts/build-pages.js
+   npx wrangler deploy
+   ```
+
+---
+
 ## Next Session Handoff Notes
 
 - **Current State**: All `9/9` automated tests passing (`npm.cmd test`).

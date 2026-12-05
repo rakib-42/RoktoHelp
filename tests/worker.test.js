@@ -131,3 +131,92 @@ test('Worker /api/v1/notify-email denies cross-origin and enforces rate limit', 
   }
   assert.equal(lastStatus, 429);
 });
+
+test('Worker AI accident analysis validates JSON, handles AI errors gracefully, and matches hospitals without fake phones', async () => {
+  const mod = await import('../src/worker-news.js');
+  const item = {
+    title: 'Bus crash on Dhaka-Chattogram highway near Cumilla leaves 10 injured',
+    link: 'https://news.example.com/cumilla-crash',
+    pubDate: new Date().toISOString(),
+    snippet: 'Injured passengers rushed to Cumilla Medical College Hospital.',
+    newsSource: 'Daily Star',
+  };
+
+  // 1. Valid Workers AI JSON response
+  const mockEnv = {
+    AI: {
+      async run() {
+        return {
+          response: JSON.stringify({
+            isMedicalEmergency: true,
+            location: 'Cumilla, Dhaka-Chattogram Highway',
+            estimatedSeverity: 'critical',
+            likelyBloodNeeded: true,
+            summaryEn: 'Ten passengers were injured in a highway bus crash near Cumilla.',
+            summaryBn: 'কুমিল্লার কাছে মহাসড়কে বাস দুর্ঘটনায় ১০ জন আহত হয়েছেন।',
+            confidence: 0.91,
+            sourceUrl: 'https://spoofed.example.com',
+          }),
+        };
+      },
+    },
+  };
+  const aiRes = await mod.analyzeArticleWithWorkersAi(mockEnv, item);
+  assert.equal(aiRes.isMedicalEmergency, true);
+  assert.equal(aiRes.estimatedSeverity, 'critical');
+  assert.equal(aiRes.likelyBloodNeeded, true);
+  assert.equal(aiRes.sourceUrl, item.link); // enforces original RSS link, never spoofed
+  assert.equal(aiRes.confidence, 0.91);
+
+  // 2. Graceful fallback when Workers AI throws / hits free-tier limit
+  const failingEnv = {
+    AI: {
+      async run() {
+        throw new Error('Daily free neuron limit exceeded');
+      },
+    },
+  };
+  const fallbackRes = await mod.analyzeArticleWithWorkersAi(failingEnv, item);
+  assert.equal(fallbackRes.isMedicalEmergency, true);
+  assert.equal(fallbackRes.aiModel, 'heuristic-fallback');
+
+  // 3. Opinion article rejected by heuristic
+  const opinionRes = mod.heuristicAnalyzeArticle({
+    title: 'Editorial: Why road accident statistics demand policy reform',
+    link: 'https://news.example.com/opinion',
+    snippet: 'Opinion column on annual report.',
+  });
+  assert.equal(opinionRes.isMedicalEmergency, false);
+
+  // 4. Hospital matching never invents fake phone numbers
+  const hospitals = [
+    { id: 10, name: 'Cumilla Medical College Hospital', name_bn: 'কুমিল্লা মেডিকেল', phone: null, help_desk_phone: null, blood_bank_phone: null },
+  ];
+  const matched = mod.matchHospitalFromList(hospitals, item.title);
+  assert.equal(matched.hospital.name, 'Cumilla Medical College Hospital');
+  assert.equal(matched.hospital.help_desk_phone, null);
+});
+
+test('Worker protects admin-only /api/v1/news/accidents/scan and /review endpoints', async () => {
+  const worker = await loadWorker();
+  const env = makeEnv();
+
+  const scanRes = await worker.fetch(
+    new Request('https://roktohelp.com/api/v1/news/accidents/scan', {
+      method: 'POST',
+      headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.30' },
+    }),
+    env,
+    {}
+  );
+  assert.equal(scanRes.status, 403);
+
+  const draftsRes = await worker.fetch(
+    new Request('https://roktohelp.com/api/v1/news/accidents?includeDrafts=true', {
+      headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '198.51.100.31' },
+    }),
+    env,
+    {}
+  );
+  assert.equal(draftsRes.status, 403);
+});

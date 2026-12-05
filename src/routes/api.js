@@ -589,11 +589,49 @@ function createApiRouter(db) {
     '/news/accidents',
     gate,
     asyncHandler(async (req, res) => {
+      if (req.query.includeDrafts === 'true') {
+        if (!req.user?.roles?.admin) {
+          return res.status(403).json({ error: 'Admin role required' });
+        }
+        const alerts = newsAccidentService.listAccidentIncidents(db, { includeDrafts: true });
+        return res.json({ source: 'db_admin', scannedAt: new Date().toISOString(), count: alerts.length, alerts });
+      }
+      const approved = newsAccidentService.listAccidentIncidents(db, { includeDrafts: false });
+      const live = await newsAccidentService.scanAccidentNews(db, {
+        forceRefresh: req.query.refresh === 'true',
+        skipNetwork: req.query.skipNetwork === 'true',
+      });
+      const combined = approved.length ? [...approved, ...(live.alerts || []).filter((a) => !String(a.id).startsWith('standby'))] : live.alerts || [];
+      res.json({ ...live, count: combined.length, alerts: combined });
+    })
+  );
+
+  router.post(
+    '/news/accidents/scan',
+    gate,
+    requireRole('admin'),
+    asyncHandler(async (req, res) => {
       const result = await newsAccidentService.scanAccidentNews(db, {
         forceRefresh: req.query.refresh === 'true',
         skipNetwork: req.query.skipNetwork === 'true',
       });
-      res.json(result);
+      const itemsToIngest = (result.alerts || []).filter((a) => !String(a.id).startsWith('standby'));
+      const inserted = newsAccidentService.ingestAccidentItems(db, itemsToIngest);
+      res.json({ scanned: itemsToIngest.length, inserted: inserted.length, incidents: inserted });
+    })
+  );
+
+  router.post(
+    '/news/accidents/:id/review',
+    gate,
+    requireRole('admin'),
+    asyncHandler(async (req, res) => {
+      const incident = newsAccidentService.reviewAccidentIncident(db, {
+        id: req.params.id,
+        decision: req.body?.decision,
+        adminId: req.user.id,
+      });
+      res.json({ incident });
     })
   );
 

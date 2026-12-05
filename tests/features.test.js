@@ -407,6 +407,40 @@ test('BFS expanding-radius search, RoktoBot AI chat, Landmark parser, and News A
     assert.ok(newsRes.data.alerts.length >= 1);
     assert.ok(newsRes.data.alerts[0].hospital.helpDeskPhone);
     assert.ok(newsRes.data.alerts[0].hospital.bloodBankPhone);
+
+    // 5. Deduplication & Admin approval workflow for AI accident drafts
+    const { ingestAccidentItems } = require('../src/services/newsAccidentService');
+    const firstIngest = ingestAccidentItems(db, items);
+    const dupIngest = ingestAccidentItems(db, items);
+    assert.equal(firstIngest.length, 1);
+    assert.equal(dupIngest.length, 0);
+    assert.equal(firstIngest[0].broadcastStatus, 'draft');
+    assert.equal(firstIngest[0].verificationStatus, 'unverified');
+
+    const nonAdminReview = await apiCall(app, `/news/accidents/${firstIngest[0].id}/review`, {
+      method: 'POST',
+      headers: userHeaders,
+      body: { decision: 'verify' },
+    });
+    assert.equal(nonAdminReview.status, 403);
+
+    const adminLogin = await apiCall(app, '/auth/login', {
+      method: 'POST',
+      headers: accessHeaders,
+      body: { identifier: 'admin@roktohelp.demo', password: 'Admin@Rakto2026' },
+    });
+    const adminHeaders = { ...accessHeaders, Authorization: `Bearer ${adminLogin.data.token}` };
+    const verifyRes = await apiCall(app, `/news/accidents/${firstIngest[0].id}/review`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: { decision: 'verify' },
+    });
+    assert.equal(verifyRes.status, 200);
+    assert.equal(verifyRes.data.incident.broadcastStatus, 'approved');
+    assert.equal(verifyRes.data.incident.verificationStatus, 'verified');
+
+    const approvedList = await apiCall(app, '/news/accidents?skipNetwork=true', { headers: accessHeaders });
+    assert.ok(approvedList.data.alerts.some((a) => a.id === firstIngest[0].id && a.verificationStatus === 'verified'));
   } finally {
     db.close();
   }

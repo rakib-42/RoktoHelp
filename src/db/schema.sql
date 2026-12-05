@@ -313,3 +313,39 @@ CREATE TABLE IF NOT EXISTS untrust_reports (
 );
 
 CREATE INDEX IF NOT EXISTS idx_untrust_donor ON untrust_reports(donor_id, created_at);
+
+CREATE TABLE IF NOT EXISTS accident_incidents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  article_url_hash TEXT NOT NULL UNIQUE,
+  article_url TEXT,
+  headline TEXT NOT NULL,
+  news_source TEXT,
+  published_at TEXT,
+  accident_location TEXT,
+  severity TEXT NOT NULL DEFAULT 'urgent' CHECK (severity IN ('critical', 'urgent', 'moderate')),
+  likely_blood_needed INTEGER NOT NULL DEFAULT 0,
+  is_medical_emergency INTEGER NOT NULL DEFAULT 1,
+  summary_en TEXT,
+  summary_bn TEXT,
+  matched_hospital_id INTEGER REFERENCES hospitals(id) ON DELETE SET NULL,
+  matched_hospital_name TEXT,
+  matched_hospital_name_bn TEXT,
+  matched_hospital_address TEXT,
+  matched_hospital_area TEXT,
+  matched_hospital_lat REAL,
+  matched_hospital_lng REAL,
+  matched_hospital_help_desk_phone TEXT,
+  matched_hospital_blood_bank_phone TEXT,
+  matched_by TEXT,
+  ai_confidence REAL NOT NULL DEFAULT 0.0,
+  ai_model TEXT,
+  detection_source TEXT NOT NULL DEFAULT 'ai_news' CHECK (detection_source IN ('ai_news', 'manual')),
+  verification_status TEXT NOT NULL DEFAULT 'unverified' CHECK (verification_status IN ('unverified', 'verified', 'rejected')),
+  broadcast_status TEXT NOT NULL DEFAULT 'draft' CHECK (broadcast_status IN ('draft', 'approved', 'rejected')),
+  reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_accident_incidents_broadcast ON accident_incidents(broadcast_status, created_at);

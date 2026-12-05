@@ -1258,9 +1258,95 @@ window.RaktoSupabaseApi = (() => {
       return { message: data };
     }
 
-    // 8. Graceful fallbacks for News & AI endpoints
+    // 8. AI-Powered Automatic Accident Detection & Emergency Broadcasts
     if (pathname === '/news/accidents' && method === 'GET') {
-      return { incidents: [] };
+      const includeDrafts = url.searchParams.get('includeDrafts') === 'true';
+      if (includeDrafts) {
+        const { data: sessData } = await client.auth.getSession();
+        const jwt = sessData?.session?.access_token || '';
+        const resp = await fetch(`/api/v1/news/accidents?includeDrafts=true`, {
+          headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.error || 'Failed to load accident drafts');
+        }
+        return resp.json();
+      }
+
+      const { data: rows, error } = await client
+        .from('accident_incidents')
+        .select('*')
+        .eq('broadcast_status', 'approved')
+        .order('created_at', { ascending: false })
+        .limit(12);
+      if (!error && Array.isArray(rows) && rows.length > 0) {
+        const alerts = rows.map((row) => ({
+          id: row.id,
+          title: row.headline,
+          link: row.article_url || null,
+          pubDate: row.published_at || row.created_at,
+          newsSource: row.news_source || 'Bangladesh News',
+          location: row.accident_location || 'Bangladesh',
+          severity: row.severity || 'urgent',
+          likelyBloodNeeded: Boolean(row.likely_blood_needed),
+          summaryEn: row.summary_en || row.headline,
+          summaryBn: row.summary_bn || row.headline,
+          aiConfidence: Number(row.ai_confidence ?? 0),
+          detectionSource: row.detection_source || 'ai_news',
+          verificationStatus: row.verification_status || 'unverified',
+          broadcastStatus: row.broadcast_status || 'approved',
+          emergencyHotline: '999',
+          hospital: row.matched_hospital_name
+            ? {
+                id: row.matched_hospital_id || null,
+                name: row.matched_hospital_name,
+                nameBn: row.matched_hospital_name_bn || null,
+                address: row.matched_hospital_address || null,
+                areaName: row.matched_hospital_area || null,
+                helpDeskPhone: row.matched_hospital_help_desk_phone || null,
+                bloodBankPhone: row.matched_hospital_blood_bank_phone || null,
+              }
+            : null,
+        }));
+        return { source: 'supabase_approved', count: alerts.length, alerts };
+      }
+      return { source: 'standby', count: 0, alerts: [] };
+    }
+
+    if (pathname === '/news/accidents/scan' && method === 'POST') {
+      const { data: sessData } = await client.auth.getSession();
+      const jwt = sessData?.session?.access_token || '';
+      const resp = await fetch(`/api/v1/news/accidents/scan${url.search}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+        },
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.error || 'Accident scan failed');
+      }
+      return resp.json();
+    }
+
+    if (/^\/news\/accidents\/[^/]+\/review$/.test(pathname) && method === 'POST') {
+      const { data: sessData } = await client.auth.getSession();
+      const jwt = sessData?.session?.access_token || '';
+      const resp = await fetch(`/api/v1${pathname}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+        },
+        body: JSON.stringify(body || {}),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to review accident incident');
+      }
+      return resp.json();
     }
 
     if (pathname === '/requests/parse-text' && method === 'POST') {

@@ -717,13 +717,32 @@
     if (!modal || !body) return;
 
     const h = alertItem.hospital || {};
+    const sev = String(alertItem.severity || 'urgent').toLowerCase();
+    const sevLabel = sev === 'critical' ? 'CRITICAL' : sev === 'moderate' ? 'MODERATE' : 'URGENT';
+    const isVerified = alertItem.verificationStatus === 'verified';
+    const sourceTag =
+      alertItem.detectionSource === 'manual'
+        ? 'Manual Broadcast'
+        : isVerified
+          ? 'AI-Detected • Verified'
+          : 'AI-Detected • Unverified';
+    const helpDesk = h.helpDeskPhone || h.phone || null;
+    const bloodBank = h.bloodBankPhone || h.helpDeskPhone || h.phone || null;
+
     body.innerHTML = `
       <div class="accident-headline-card">
         <div class="accident-source-row">
-          <span class="badge badge-red">${esc(alertItem.newsSource || 'Bangladesh News')}</span>
-          <small class="muted-note">${esc(String(alertItem.pubDate || '').slice(0, 22))}</small>
+          <div class="accident-badge-group">
+            <span class="badge badge-red">${esc(sevLabel)}</span>
+            <span class="badge ${isVerified ? 'badge-emerald' : 'badge-amber'}">${esc(sourceTag)}</span>
+            ${alertItem.likelyBloodNeeded ? '<span class="badge badge-red">Blood May Be Needed</span>' : ''}
+          </div>
+          <small class="muted-note">${esc(alertItem.newsSource || 'Bangladesh News')} • ${esc(String(alertItem.pubDate || '').slice(0, 22))}</small>
         </div>
         <h4>${esc(alertItem.title)}</h4>
+        ${alertItem.location ? `<div class="muted-note" style="margin-bottom:6px;"><strong>Location:</strong> ${esc(alertItem.location)}</div>` : ''}
+        ${alertItem.summaryEn && alertItem.summaryEn !== alertItem.title ? `<p class="accident-summary-text">${esc(alertItem.summaryEn)}</p>` : ''}
+        ${alertItem.summaryBn && alertItem.summaryBn !== alertItem.summaryEn ? `<p class="accident-summary-text accident-summary-bn">${esc(alertItem.summaryBn)}</p>` : ''}
         ${alertItem.link ? `<a href="${esc(alertItem.link)}" target="_blank" rel="noopener noreferrer" class="accident-news-link">Read full news report &rarr;</a>` : ''}
       </div>
 
@@ -735,18 +754,27 @@
                    <small class="muted-note">Matched Destination / Nearest Trauma Hospital</small>
                    <h4>${esc(h.name)}</h4>
                    ${h.nameBn ? `<div class="muted-note">${esc(h.nameBn)}</div>` : ''}
+                   ${h.address ? `<div class="muted-note">${esc(h.address)}</div>` : ''}
                    ${h.areaName ? `<div class="muted-note">${esc(h.areaName)}</div>` : ''}
                  </div>
                </div>
                <div class="accident-phone-grid">
-                 <a class="accident-phone-box" href="tel:${esc(h.helpDeskPhone || '999')}">
-                   <small>Hospital Help Desk</small>
-                   <strong>${esc(h.helpDeskPhone || '999')}</strong>
-                 </a>
-                 <a class="accident-phone-box accident-phone-blood" href="tel:${esc(h.bloodBankPhone || h.helpDeskPhone || '999')}">
-                   <small>Hospital Blood Bank</small>
-                   <strong>${esc(h.bloodBankPhone || h.helpDeskPhone || '999')}</strong>
-                 </a>
+                 ${
+                   helpDesk
+                     ? `<a class="accident-phone-box" href="tel:${esc(helpDesk)}">
+                          <small>Hospital Help Desk</small>
+                          <strong>${esc(helpDesk)}</strong>
+                        </a>`
+                     : '<div class="accident-phone-box"><small>Hospital Help Desk</small><strong>Not listed</strong></div>'
+                 }
+                 ${
+                   bloodBank
+                     ? `<a class="accident-phone-box accident-phone-blood" href="tel:${esc(bloodBank)}">
+                          <small>Hospital Blood Bank</small>
+                          <strong>${esc(bloodBank)}</strong>
+                        </a>`
+                     : '<div class="accident-phone-box accident-phone-blood"><small>Hospital Blood Bank</small><strong>Not listed</strong></div>'
+                 }
                  <a class="accident-phone-box accident-phone-999" href="tel:999">
                    <small>National Emergency</small>
                    <strong>999</strong>
@@ -816,10 +844,12 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ticker-pill ticker-pill-news';
-      const hospLabel = a.hospital?.name ? ` → ${a.hospital.name}` : '';
-      const shortTitle = a.title.length > 52 ? `${a.title.slice(0, 49)}...` : a.title;
+      const hospLabel = a.hospital?.name ? ` → ${a.hospital.name}` : a.location ? ` (${a.location})` : '';
+      const shortTitle = a.title.length > 48 ? `${a.title.slice(0, 45)}...` : a.title;
+      const sevTag = String(a.severity || 'urgent').toUpperCase();
+      const unverifiedTag = a.verificationStatus === 'verified' ? '' : ' • AI';
       btn.innerHTML = `
-        <span class="ticker-news-chip">ACCIDENT</span>
+        <span class="ticker-news-chip">${esc(sevTag)}${unverifiedTag}</span>
         <span class="ticker-hosp-name">${esc(shortTitle)}${esc(hospLabel)}</span>
         ${a.hospital?.bloodBankPhone ? `<span class="ticker-units-tag">BB: ${esc(a.hospital.bloodBankPhone)}</span>` : ''}
       `;
@@ -2044,14 +2074,68 @@
       el.innerHTML = '<p class="muted-note">Admin role required.</p>';
       return;
     }
-    const data = await window.RaktoApi.request('/admin/overview');
+    const [overviewRes, accRes] = await Promise.allSettled([
+      window.RaktoApi.request('/admin/overview'),
+      window.RaktoApi.request('/news/accidents?includeDrafts=true'),
+    ]);
+    const data = overviewRes.status === 'fulfilled'
+      ? overviewRes.value
+      : { flaggedRequests: [], openReports: [], pendingAppeals: [], auditLogs: [] };
+    const incidents = accRes.status === 'fulfilled' ? accRes.value.alerts || [] : [];
+
     el.innerHTML = `
       <div class="dash-cards">
         <div class="stat-card"><small>Flagged Requests</small><strong>${data.flaggedRequests.length}</strong></div>
         <div class="stat-card"><small>Open Reports</small><strong>${data.openReports.length}</strong></div>
         <div class="stat-card"><small>Pending Appeals</small><strong>${data.pendingAppeals.length}</strong></div>
-        <div class="stat-card"><small>Recent Audit Events</small><strong>${data.auditLogs.length}</strong></div>
+        <div class="stat-card"><small>AI Accident Queue</small><strong>${incidents.length}</strong></div>
       </div>
+
+      <div class="admin-accident-head">
+        <div>
+          <h3>AI-Detected Accident Broadcast Queue</h3>
+          <small class="muted-note">Google News RSS + Cloudflare Workers AI drafts. Automatic alerts remain labelled AI-Detected &amp; Unverified until confirmed.</small>
+        </div>
+        <button id="admin-scan-accidents-btn" class="btn btn-primary btn-sm" type="button">Scan News Now (AI)</button>
+      </div>
+      <div id="admin-accident-list" class="stack-list" style="margin-bottom:18px;">
+        ${
+          incidents.length
+            ? incidents
+                .map((inc) => {
+                  const statusBadge =
+                    inc.broadcastStatus === 'approved'
+                      ? inc.verificationStatus === 'verified'
+                        ? '<span class="badge badge-emerald">VERIFIED &amp; APPROVED</span>'
+                        : '<span class="badge badge-amber">APPROVED (AI UNVERIFIED)</span>'
+                      : inc.broadcastStatus === 'rejected'
+                        ? '<span class="badge">REJECTED</span>'
+                        : '<span class="badge badge-red">DRAFT (NEEDS REVIEW)</span>';
+                  return `
+                    <div class="item-row admin-accident-row">
+                      <div class="admin-accident-info">
+                        <div class="accident-badge-group">
+                          <span class="badge badge-red">${esc(String(inc.severity || 'urgent').toUpperCase())}</span>
+                          ${statusBadge}
+                          <small class="muted-note">AI Conf: ${Math.round((inc.aiConfidence || 0) * 100)}%</small>
+                        </div>
+                        <strong>${esc(inc.title)}</strong>
+                        <small class="muted-note">${esc(inc.location || 'Bangladesh')} • ${esc(inc.hospital?.name || 'No hospital matched')}</small>
+                        ${inc.summaryEn ? `<small>${esc(inc.summaryEn)}</small>` : ''}
+                      </div>
+                      <div class="admin-accident-actions">
+                        ${inc.broadcastStatus !== 'approved' ? `<button type="button" class="btn btn-outline btn-sm" data-acc-review="${esc(inc.id)}" data-acc-decision="approve">Approve</button>` : ''}
+                        ${inc.verificationStatus !== 'verified' ? `<button type="button" class="btn btn-emerald btn-sm" data-acc-review="${esc(inc.id)}" data-acc-decision="verify">Verify &amp; Approve</button>` : ''}
+                        ${inc.broadcastStatus !== 'rejected' ? `<button type="button" class="btn btn-outline btn-sm" data-acc-review="${esc(inc.id)}" data-acc-decision="reject">Reject</button>` : ''}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')
+            : '<p class="muted-note">No AI-detected accident drafts in queue. Click "Scan News Now (AI)" to fetch latest Bangladesh accident news.</p>'
+        }
+      </div>
+
       <h3>Recent Audit Log (IP Masked, Append-Only)</h3>
       <div class="stack-list">
         ${data.auditLogs
@@ -2060,6 +2144,41 @@
           .join('')}
       </div>
     `;
+
+    document.getElementById('admin-scan-accidents-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Scanning...';
+      try {
+        const res = await window.RaktoApi.request('/news/accidents/scan?refresh=true', { method: 'POST' });
+        toast(`AI scan complete: ${res.inserted || 0} new draft(s) created.`, 'success');
+        await Promise.allSettled([loadAdminView(), loadTicker()]);
+      } catch (err) {
+        toast(err.message || 'Accident scan failed', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Scan News Now (AI)';
+      }
+    });
+
+    el.querySelectorAll('[data-acc-review]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-acc-review');
+        const decision = btn.getAttribute('data-acc-decision');
+        btn.disabled = true;
+        try {
+          await window.RaktoApi.request(`/news/accidents/${encodeURIComponent(id)}/review`, {
+            method: 'POST',
+            body: JSON.stringify({ decision }),
+          });
+          toast(`Incident ${decision}d.`, 'success');
+          await Promise.allSettled([loadAdminView(), loadTicker()]);
+        } catch (err) {
+          toast(err.message || 'Review failed', 'error');
+          btn.disabled = false;
+        }
+      });
+    });
   }
 
   async function checkHashRoute() {

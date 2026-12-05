@@ -1,3 +1,5 @@
+const crypto = require('node:crypto');
+
 const RSS_FEEDS = [
   {
     lang: 'en',
@@ -119,14 +121,65 @@ function matchHospitalForAccident(db, text) {
   return { hospital: dmch, matchedBy: 'national_standby' };
 }
 
+function hashArticleKey(urlOrTitle) {
+  return crypto
+    .createHash('sha256')
+    .update(String(urlOrTitle || '').trim().toLowerCase())
+    .digest('hex');
+}
+
+function formatIncidentRow(row) {
+  const hasHospital = Boolean(row.matched_hospital_name);
+  return {
+    id: row.id,
+    title: row.headline,
+    link: row.article_url || null,
+    pubDate: row.published_at || row.created_at,
+    newsSource: row.news_source || 'Bangladesh News',
+    location: row.accident_location || 'Bangladesh',
+    severity: row.severity || 'urgent',
+    likelyBloodNeeded: Boolean(row.likely_blood_needed),
+    summaryEn: row.summary_en || row.headline,
+    summaryBn: row.summary_bn || row.headline,
+    aiConfidence: Number(row.ai_confidence ?? 0.55),
+    aiModel: row.ai_model || null,
+    detectionSource: row.detection_source || 'ai_news',
+    verificationStatus: row.verification_status || 'unverified',
+    broadcastStatus: row.broadcast_status || 'draft',
+    matchedBy: row.matched_by || null,
+    emergencyHotline: '999',
+    hospital: hasHospital
+      ? {
+          id: row.matched_hospital_id || null,
+          name: row.matched_hospital_name,
+          nameBn: row.matched_hospital_name_bn || null,
+          address: row.matched_hospital_address || null,
+          areaName: row.matched_hospital_area || null,
+          helpDeskPhone: row.matched_hospital_help_desk_phone || null,
+          bloodBankPhone: row.matched_hospital_blood_bank_phone || null,
+        }
+      : null,
+  };
+}
+
 function buildEmergencyAlertFromItem(db, item, idx = 0) {
   const { hospital, matchedBy } = matchHospitalForAccident(db, item.title);
+  const isCritical = /death|dead|killed|fatal|critical|icu|burn|নিহত|মৃত্যু|গুরুতর|অগ্নিদগ্ধ/i.test(item.title);
   return {
     id: `news-${idx + 1}`,
     title: item.title,
     link: item.link || null,
     pubDate: item.pubDate || new Date().toISOString(),
     newsSource: item.newsSource || 'Bangladesh News',
+    location: 'Bangladesh',
+    severity: isCritical ? 'critical' : 'urgent',
+    likelyBloodNeeded: /blood|injured|critical|trauma|রক্ত|আহত/i.test(item.title),
+    summaryEn: item.title,
+    summaryBn: item.title,
+    aiConfidence: 0.58,
+    detectionSource: 'ai_news',
+    verificationStatus: 'unverified',
+    broadcastStatus: 'approved',
     matchedBy,
     emergencyHotline: '999',
     hospital: hospital
@@ -135,11 +188,87 @@ function buildEmergencyAlertFromItem(db, item, idx = 0) {
           name: hospital.name,
           nameBn: hospital.name_bn,
           areaName: hospital.area_name,
-          helpDeskPhone: hospital.help_desk_phone || hospital.phone,
-          bloodBankPhone: hospital.blood_bank_phone || hospital.phone,
+          helpDeskPhone: hospital.help_desk_phone || hospital.phone || null,
+          bloodBankPhone: hospital.blood_bank_phone || hospital.phone || null,
         }
       : null,
   };
+}
+
+function ingestAccidentItems(db, items = []) {
+  const inserted = [];
+  const checkStmt = db.prepare('SELECT id FROM accident_incidents WHERE article_url_hash = ? LIMIT 1');
+  const insertStmt = db.prepare(`
+    INSERT INTO accident_incidents (
+      article_url_hash, article_url, headline, news_source, published_at,
+      accident_location, severity, likely_blood_needed, is_medical_emergency,
+      summary_en, summary_bn, matched_hospital_id, matched_hospital_name,
+      matched_hospital_name_bn, matched_hospital_area, matched_hospital_help_desk_phone,
+      matched_hospital_blood_bank_phone, matched_by, ai_confidence, ai_model,
+      detection_source, verification_status, broadcast_status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ai_news', 'unverified', 'draft')
+  `);
+
+  for (const item of items) {
+    if (!item?.title || !ACCIDENT_KEYWORDS.test(item.title)) continue;
+    const hash = hashArticleKey(item.link || `${item.title}|${item.newsSource || ''}`);
+    if (checkStmt.get(hash)) continue;
+    const alert = buildEmergencyAlertFromItem(db, item);
+    const info = insertStmt.run(
+      hash,
+      alert.link,
+      alert.title,
+      alert.newsSource,
+      alert.pubDate,
+      alert.location,
+      alert.severity,
+      alert.likelyBloodNeeded ? 1 : 0,
+      alert.summaryEn,
+      alert.summaryBn,
+      alert.hospital?.id || null,
+      alert.hospital?.name || null,
+      alert.hospital?.nameBn || null,
+      alert.hospital?.areaName || null,
+      alert.hospital?.helpDeskPhone || null,
+      alert.hospital?.bloodBankPhone || null,
+      alert.matchedBy,
+      alert.aiConfidence,
+      'heuristic-local'
+    );
+    const created = db.prepare('SELECT * FROM accident_incidents WHERE id = ?').get(info.lastInsertRowid);
+    if (created) inserted.push(formatIncidentRow(created));
+  }
+  return inserted;
+}
+
+function listAccidentIncidents(db, { includeDrafts = false } = {}) {
+  const sql = includeDrafts
+    ? 'SELECT * FROM accident_incidents ORDER BY created_at DESC, id DESC LIMIT 25'
+    : "SELECT * FROM accident_incidents WHERE broadcast_status = 'approved' ORDER BY created_at DESC, id DESC LIMIT 25";
+  return db.prepare(sql).all().map(formatIncidentRow);
+}
+
+function reviewAccidentIncident(db, { id, decision, adminId }) {
+  if (!['approve', 'verify', 'reject'].includes(decision)) {
+    const err = new Error('Invalid decision');
+    err.status = 400;
+    throw err;
+  }
+  const verificationStatus = decision === 'reject' ? 'rejected' : decision === 'verify' ? 'verified' : 'unverified';
+  const broadcastStatus = decision === 'reject' ? 'rejected' : 'approved';
+  const res = db
+    .prepare(
+      `UPDATE accident_incidents
+       SET verification_status = ?, broadcast_status = ?, reviewed_by = ?, reviewed_at = datetime('now'), updated_at = datetime('now')
+       WHERE id = ?`
+    )
+    .run(verificationStatus, broadcastStatus, adminId || null, Number(id));
+  if (!res.changes) {
+    const err = new Error('Incident not found');
+    err.status = 404;
+    throw err;
+  }
+  return formatIncidentRow(db.prepare('SELECT * FROM accident_incidents WHERE id = ?').get(Number(id)));
 }
 
 async function fetchRssWithTimeout(url, timeoutMs = 4500) {
@@ -237,7 +366,11 @@ async function scanAccidentNews(db, { forceRefresh = false, skipNetwork = false 
 
 module.exports = {
   parseRssItems,
+  hashArticleKey,
   matchHospitalForAccident,
   buildEmergencyAlertFromItem,
+  ingestAccidentItems,
+  listAccidentIncidents,
+  reviewAccidentIncident,
   scanAccidentNews,
 };

@@ -1,5 +1,11 @@
 import { onRequestGet as healthGet } from '../functions/api/v1/health.js';
 import { onRequestPost as notifyEmailPost } from '../functions/api/v1/notify-email.js';
+import {
+  queryAccidentIncidents,
+  reviewAccidentIncidentInSupabase,
+  runAccidentDetectionPipeline,
+  verifySupabaseAdmin,
+} from './worker-news.js';
 
 const RATE_BUCKETS = new Map();
 const BLOCKED_PATH_RE =
@@ -125,6 +131,59 @@ export default {
       });
     }
 
+    if (url.pathname === '/api/v1/news/accidents' && request.method === 'GET') {
+      const includeDrafts = url.searchParams.get('includeDrafts') === 'true';
+      if (includeDrafts) {
+        const admin = await verifySupabaseAdmin(request, normalizedEnv);
+        if (!admin) {
+          return jsonResponse({ error: 'Admin access required' }, 403);
+        }
+        const incidents = (await queryAccidentIncidents(normalizedEnv, { includeDrafts: true })) || [];
+        return jsonResponse({
+          source: 'supabase_admin',
+          scannedAt: new Date().toISOString(),
+          count: incidents.length,
+          alerts: incidents,
+        });
+      }
+
+      const approved = await queryAccidentIncidents(normalizedEnv, { includeDrafts: false });
+      const alerts = Array.isArray(approved) ? approved : [];
+      return jsonResponse({
+        source: alerts.length ? 'supabase_approved' : 'standby',
+        scannedAt: new Date().toISOString(),
+        count: alerts.length,
+        alerts,
+      });
+    }
+
+    if (url.pathname === '/api/v1/news/accidents/scan' && request.method === 'POST') {
+      const admin = await verifySupabaseAdmin(request, normalizedEnv);
+      if (!admin) {
+        return jsonResponse({ error: 'Admin access required' }, 403);
+      }
+      const result = await runAccidentDetectionPipeline(normalizedEnv, {
+        forceRefresh: url.searchParams.get('refresh') === 'true',
+      });
+      return jsonResponse(result);
+    }
+
+    const reviewMatch = url.pathname.match(/^\/api\/v1\/news\/accidents\/([^/]+)\/review$/);
+    if (reviewMatch && request.method === 'POST') {
+      const admin = await verifySupabaseAdmin(request, normalizedEnv);
+      if (!admin) {
+        return jsonResponse({ error: 'Admin access required' }, 403);
+      }
+      const body = await request.json().catch(() => ({}));
+      const res = await reviewAccidentIncidentInSupabase(normalizedEnv, {
+        id: reviewMatch[1],
+        decision: body.decision,
+        adminUserId: admin.userId,
+      });
+      if (res.error) return jsonResponse({ error: res.error }, res.status);
+      return jsonResponse({ incident: res.incident });
+    }
+
     if (url.pathname.startsWith('/api/')) {
       return jsonResponse({ error: `API route not found: ${url.pathname}` }, 404);
     }
@@ -151,5 +210,14 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(_event, env, ctx) {
+    const normalizedEnv = buildNormalizedEnv(env);
+    ctx.waitUntil(
+      runAccidentDetectionPipeline(normalizedEnv).catch((err) => {
+        console.error('[Cron] Scheduled accident scan failed:', err?.message || err);
+      })
+    );
   },
 };
