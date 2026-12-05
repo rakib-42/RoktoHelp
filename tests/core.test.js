@@ -236,7 +236,7 @@ test('Email/Phone Registration, Email OTP, Privacy Toggles, Girls Shield, Notify
     });
     const accessHeaders = { 'X-Access-Token': gate.data.accessToken };
 
-    // 1. Registration without email must fail; registration with email only (no phone) must succeed
+    // 1. Registration without email or phone must fail (BD phone 01XXXXXXXXX is mandatory)
     const badReg = await apiCall(app, '/auth/register', {
       method: 'POST',
       headers: accessHeaders,
@@ -244,13 +244,12 @@ test('Email/Phone Registration, Email OTP, Privacy Toggles, Girls Shield, Notify
     });
     assert.equal(badReg.status, 400);
 
-    const emailOnlyReg = await apiCall(app, '/auth/register', {
+    const noPhoneReg = await apiCall(app, '/auth/register', {
       method: 'POST',
       headers: accessHeaders,
       body: { name: 'Email Only User', email: 'emailonly@bd.demo', password: 'Password123' },
     });
-    assert.equal(emailOnlyReg.status, 201);
-    assert.equal(emailOnlyReg.data.otpSentTo, 'email');
+    assert.equal(noPhoneReg.status, 400);
 
     // 2. Register female donor with email and phone -> Email OTP
     const femaleReg = await apiCall(app, '/auth/register', {

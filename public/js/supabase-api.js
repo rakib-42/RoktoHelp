@@ -1215,6 +1215,24 @@ window.RaktoSupabaseApi = (() => {
 
     if (chatMatch && method === 'POST') {
       const alertId = Number(chatMatch[1]);
+      const { data: sessionData, error: sessErr } = await client.auth.getSession();
+      if (sessErr || !sessionData?.session) {
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+      const text = String(body.message || '').trim();
+      if (!text) throw new Error('Message cannot be empty.');
+
+      const { data: rpcMsg, error: rpcErr } = await client.rpc('send_chat_message', {
+        p_alert_id: alertId,
+        p_message_text: text,
+      });
+      if (!rpcErr && rpcMsg) {
+        return { message: rpcMsg };
+      }
+      if (rpcErr && !/Could not find the function|function .* does not exist/i.test(rpcErr.message || '')) {
+        throw new Error(rpcErr.message);
+      }
+
       const user = await requireAppUser();
       const myId = Number(user.id);
       const { data: alertRow, error: alertErr } = await client
@@ -1232,7 +1250,7 @@ window.RaktoSupabaseApi = (() => {
           request_id: alertRow.request_id,
           sender_id: myId,
           sender_role: senderRole,
-          message_text: String(body.message || '').trim(),
+          message_text: text,
         })
         .select()
         .single();

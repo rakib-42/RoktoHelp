@@ -2925,45 +2925,83 @@
       document.getElementById('chat-modal')?.classList.add('hidden');
     });
 
+    let chatSending = false;
     document.getElementById('chat-send-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!state.activeChatAlertId) return;
+      if (!state.activeChatAlertId || chatSending) return;
       const input = document.getElementById('chat-input');
       const errEl = document.getElementById('chat-msg-error');
+      const sendBtn = e.target.querySelector('button[type="submit"]');
       errEl.textContent = '';
       const text = input.value.trim();
       if (!text) return;
+
+      chatSending = true;
+      if (sendBtn) sendBtn.disabled = true;
       try {
         if (window.RaktoSupabase?.isSupabaseMode()) {
           const sb = window.RaktoSupabase.getClient();
+          const { data: sessionData, error: sessErr } = await sb.auth.getSession();
+          if (sessErr || !sessionData?.session) {
+            throw new Error('Your session has expired. Please sign in again.');
+          }
+
           const alertId = Number(state.activeChatAlertId);
-          const { data: alertRow, error: alertErr } = await sb
-            .from('request_alerts')
-            .select('id, request_id, donor_id, status, blood_requests(requester_id)')
-            .eq('id', alertId)
-            .single();
-          if (alertErr || !alertRow) throw new Error('Chat channel not found.');
-          if (alertRow.status !== 'accepted') {
-            throw new Error('Encrypted chat opens only after the alert is accepted.');
-          }
-          let myId = Number(state.user?.id);
-          if (!Number.isFinite(myId)) {
-            const { data: ensured } = await sb.rpc('ensure_app_user');
-            if (ensured?.id) myId = Number(ensured.id);
-          }
-          if (!Number.isFinite(myId)) throw new Error('User profile is still syncing. Please refresh.');
-          const isDonor = Number(alertRow.donor_id) === myId;
-          const senderRole = isDonor ? 'donor' : 'requester';
-          const recipientUserId = isDonor ? alertRow.blood_requests?.requester_id : alertRow.donor_id;
-          const { error: insertErr } = await sb.from('chat_messages').insert({
-            alert_id: alertId,
-            request_id: alertRow.request_id,
-            sender_id: myId,
-            sender_role: senderRole,
-            message_text: text,
+          let sentMsg = null;
+          let recipientUserId = null;
+
+          const { data: rpcMsg, error: rpcErr } = await sb.rpc('send_chat_message', {
+            p_alert_id: alertId,
+            p_message_text: text,
           });
-          if (insertErr) throw insertErr;
+
+          if (!rpcErr && rpcMsg) {
+            sentMsg = rpcMsg;
+          } else if (rpcErr && !/Could not find the function|function .* does not exist/i.test(rpcErr.message || '')) {
+            throw new Error(rpcErr.message);
+          } else {
+            // Fallback if migration 013 hasn't been applied yet
+            const { data: alertRow, error: alertErr } = await sb
+              .from('request_alerts')
+              .select('id, request_id, donor_id, status, blood_requests(requester_id)')
+              .eq('id', alertId)
+              .single();
+            if (alertErr || !alertRow) throw new Error('Chat channel not found.');
+            if (alertRow.status !== 'accepted') {
+              throw new Error('Encrypted chat opens only after the alert is accepted.');
+            }
+            const { data: ensured } = await sb.rpc('ensure_app_user');
+            const myId = Number(ensured?.id ?? state.user?.id);
+            if (!Number.isFinite(myId)) throw new Error('User profile is still syncing. Please refresh.');
+            if (state.user) state.user.id = myId;
+
+            const isDonor = Number(alertRow.donor_id) === myId;
+            const isRequester = Number(alertRow.blood_requests?.requester_id) === myId;
+            if (!isDonor && !isRequester) {
+              throw new Error('You are not authorized to send messages in this conversation.');
+            }
+            const senderRole = isDonor ? 'donor' : 'requester';
+            recipientUserId = isDonor ? alertRow.blood_requests?.requester_id : alertRow.donor_id;
+
+            const { data: insertedMsg, error: insertErr } = await sb
+              .from('chat_messages')
+              .insert({
+                alert_id: alertId,
+                request_id: alertRow.request_id,
+                sender_id: myId,
+                sender_role: senderRole,
+                message_text: text,
+              })
+              .select()
+              .single();
+            if (insertErr) throw insertErr;
+            sentMsg = insertedMsg;
+          }
+
           input.value = '';
+          if (sentMsg?.sender_id && state.user && !Number.isFinite(Number(state.user.id))) {
+            state.user.id = Number(sentMsg.sender_id);
+          }
           if (recipientUserId) {
             window.RaktoSupabase.dispatchEmailNotification({
               recipientUserId,
@@ -2982,8 +3020,11 @@
         input.value = '';
         await loadChatMessages(state.activeChatAlertId);
       } catch (err) {
-        errEl.textContent = err.message;
+        errEl.textContent = err.message || 'Failed to send message.';
         errEl.style.color = 'var(--crimson)';
+      } finally {
+        chatSending = false;
+        if (sendBtn) sendBtn.disabled = false;
       }
     });
   }

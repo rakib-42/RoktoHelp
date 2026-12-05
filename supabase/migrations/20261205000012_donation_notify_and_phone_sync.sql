@@ -103,6 +103,7 @@ END;
 $$;
 
 -- 2. Update get_request_accepted_donors with auth.users phone fallback
+DROP FUNCTION IF EXISTS public.get_request_accepted_donors(BIGINT);
 CREATE OR REPLACE FUNCTION public.get_request_accepted_donors(p_request_id BIGINT)
 RETURNS TABLE (
   alert_id BIGINT,
@@ -146,6 +147,8 @@ BEGIN
     AND ra.status = 'accepted';
 END;
 $$;
+
+GRANT EXECUTE ON FUNCTION public.get_request_accepted_donors(BIGINT) TO authenticated;
 
 -- 3. Ensure notifications & donations are in supabase_realtime publication
 DO $$

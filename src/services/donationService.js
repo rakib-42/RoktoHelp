@@ -66,7 +66,7 @@ function confirmDonation(db, { donationId, actorUserId, side, noShow = false, ip
       const donorUser = db.prepare('SELECT name_masked FROM users WHERE id = ?').get(donation.donor_id);
       db.prepare(
         `INSERT INTO notifications (user_id, type, channel, request_id, alert_id, title, body)
-         VALUES (?, 'donor_response', 'in_app', ?, ?, ?, ?)`
+         VALUES (?, 'alert', 'in_app', ?, ?, ?, ?)`
       ).run(
         reqRow.requester_id,
         reqRow.id,
