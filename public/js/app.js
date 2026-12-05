@@ -640,6 +640,7 @@
     const donorHeroAvatar = document.getElementById('donor-profile-avatar');
     const donorHeroDefaultSvg = document.getElementById('donor-hero-default-svg');
     const adminNav = document.getElementById('nav-admin-btn');
+    const adminDrawerNav = document.getElementById('nav-admin-drawer-btn');
     const guestOtpBox = document.getElementById('guest-otp-box');
     const signInGate = document.getElementById('search-signin-gate');
     const listEl = document.getElementById('donor-results-list');
@@ -669,6 +670,7 @@
       btn.textContent = 'Sign Out';
       btn.classList.add('btn-signout');
       adminNav.classList.toggle('hidden', !state.user.roles?.admin);
+      adminDrawerNav?.classList.toggle('hidden', !state.user.roles?.admin);
       guestOtpBox.classList.add('hidden');
       if (signInGate) signInGate.classList.add('hidden');
       if (listEl) listEl.classList.remove('hidden');
@@ -696,6 +698,7 @@
       btn.textContent = (window.ROKTOHELP_I18N[state.lang] || window.ROKTOHELP_I18N.en).navAuth;
       btn.classList.remove('btn-signout');
       adminNav.classList.add('hidden');
+      adminDrawerNav?.classList.add('hidden');
       guestOtpBox.classList.remove('hidden');
       if (signInGate) signInGate.classList.remove('hidden');
       if (listEl) listEl.innerHTML = '';
@@ -2158,12 +2161,35 @@
       }
     });
 
+    const hamburgerBtn = document.getElementById('nav-hamburger-btn');
+    const mobileDrawer = document.getElementById('mobile-nav-drawer');
+    const closeMobileDrawer = () => {
+      if (mobileDrawer && !mobileDrawer.classList.contains('hidden')) {
+        mobileDrawer.classList.add('hidden');
+        hamburgerBtn?.setAttribute('aria-expanded', 'false');
+      }
+    };
+    hamburgerBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = mobileDrawer?.classList.contains('hidden');
+      mobileDrawer?.classList.toggle('hidden', !willOpen);
+      hamburgerBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (mobileDrawer && !mobileDrawer.classList.contains('hidden')) {
+        if (!mobileDrawer.contains(e.target) && !hamburgerBtn?.contains(e.target)) {
+          closeMobileDrawer();
+        }
+      }
+    });
+
     document.querySelectorAll('[data-nav]').forEach((el) => {
       el.addEventListener('click', (e) => {
         e.preventDefault();
         const v = el.getAttribute('data-nav');
         if (v === 'home') switchView('search');
         else switchView(v);
+        closeMobileDrawer();
       });
     });
 
