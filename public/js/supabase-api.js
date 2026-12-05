@@ -374,7 +374,14 @@ window.RaktoSupabaseApi = (() => {
       const user = await requireAppUser();
       const userUpdates = {};
       if (body.name !== undefined) userUpdates.name = body.name;
-      if (body.phone !== undefined) userUpdates.phone = body.phone;
+      if (body.phone !== undefined && String(body.phone).trim() !== '') {
+        const digits = String(body.phone).trim().replace(/[\s\-()]/g, '');
+        const norm = digits.startsWith('+880') ? '0' + digits.slice(4) : digits.startsWith('880') ? '0' + digits.slice(3) : digits;
+        if (!/^01[3-9]\d{8}$/.test(norm)) {
+          throw new Error('Please enter a valid Bangladeshi phone number (01XXXXXXXXX).');
+        }
+        userUpdates.phone = norm;
+      }
       if (body.preferredLanguage !== undefined) userUpdates.preferred_language = body.preferredLanguage;
       if (body.privacySettings !== undefined) {
         if (body.privacySettings.showPhone !== undefined) userUpdates.show_phone = Boolean(body.privacySettings.showPhone);
@@ -471,7 +478,11 @@ window.RaktoSupabaseApi = (() => {
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
       const name = String(body.name || 'Donor').trim();
-      const phone = String(body.phone || '').trim();
+      const rawPhone = String(body.phone || '').trim().replace(/[\s\-()]/g, '');
+      const phone = rawPhone.startsWith('+880') ? '0' + rawPhone.slice(4) : rawPhone.startsWith('880') ? '0' + rawPhone.slice(3) : rawPhone;
+      if (!/^01[3-9]\d{8}$/.test(phone)) {
+        throw new Error('A valid Bangladeshi phone number (01XXXXXXXXX) is required.');
+      }
       const data = await window.RaktoSupabase.signUp({
         email,
         password,

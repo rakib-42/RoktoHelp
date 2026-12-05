@@ -554,20 +554,16 @@
           </svg>
         </div>
         <div class="view-hero-copy">
-          <h3>Emergency Dispatch &amp; Scheduled Blood Booking</h3>
-          <p>Search any verified Bangladesh hospital, schedule an exact arrival window, and track live donor responses.</p>
-        </div>
-        <div class="view-hero-pills">
-          <span class="accent-pill accent-pill-sky">Smart AI Matching</span>
-          <span class="accent-pill accent-pill-red">Live Escalation</span>
+          <h3>Request Blood &amp; Track Donors</h3>
+          <p>Post a blood request in under a minute and track donor responses, contacts, and encrypted chat in real time.</p>
         </div>
       </div>
 
       <div class="two-col">
         <div class="panel panel-accent-crimson">
           <div class="panel-head">
-            <h2 data-i18n="newReqTitle">Publish Emergency Blood Request</h2>
-            <span class="badge badge-red">Under 60s Flow</span>
+            <h2 data-i18n="newReqTitle">1. Create Blood Request</h2>
+            <span class="badge badge-red">Fast Dispatch</span>
           </div>
 
           <div class="smart-paste-box">
@@ -926,6 +922,12 @@
                       <input type="text" id="dp-name" required />
                     </div>
                     <div class="field">
+                      <label for="dp-phone">Phone Number * <span class="label-hint">(01XXXXXXXXX)</span></label>
+                      <input type="tel" id="dp-phone" placeholder="017XXXXXXXX" required />
+                    </div>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="field">
                       <label for="dp-bg">Blood Group</label>
                       <select id="dp-bg">
                         <option>O+</option><option>O-</option><option>A+</option><option>A-</option>
@@ -1140,9 +1142,9 @@
             <input type="email" id="reg-email" placeholder="you@example.com" required />
           </div>
           <div class="field">
-            <label for="reg-phone">Phone Number <span class="label-hint">(Optional)</span></label>
+            <label for="reg-phone">Phone Number * <span class="label-hint">(01XXXXXXXXX)</span></label>
             <div class="inline-verify-row">
-              <input type="tel" id="reg-phone" placeholder="+88017XXXXXXXX" />
+              <input type="tel" id="reg-phone" placeholder="017XXXXXXXX" pattern="^(\+?88)?01[3-9]\d{8}$" required />
               <button id="reg-phone-verify-btn" class="btn btn-outline btn-sm" type="button">Verify</button>
             </div>
           </div>

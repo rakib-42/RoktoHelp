@@ -143,6 +143,15 @@ function verifyOtp(db, { target, purpose, code, ip }) {
   };
 }
 
+function normalizeBangladeshPhone(raw) {
+  const digits = String(raw || '').trim().replace(/[\s\-()]/g, '');
+  let normalized = digits;
+  if (normalized.startsWith('+880')) normalized = '0' + normalized.slice(4);
+  else if (normalized.startsWith('880')) normalized = '0' + normalized.slice(3);
+  if (!/^01[3-9]\d{8}$/.test(normalized)) return null;
+  return normalized;
+}
+
 function registerUser(db, { name, email, phone, password, role = 'donor', donorProfile = null, preferredLanguage = 'en', ip }) {
   if (!name || String(name).trim().length < 2) {
     const err = new Error('Full name is required.');
@@ -150,14 +159,14 @@ function registerUser(db, { name, email, phone, password, role = 'donor', donorP
     throw err;
   }
   const cleanEmail = email ? String(email).trim().toLowerCase() : null;
-  const cleanPhone = phone && String(phone).trim() ? String(phone).trim() : null;
+  const cleanPhone = normalizeBangladeshPhone(phone);
   if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     const err = new Error('A valid email address is mandatory for registration and OTP verification.');
     err.status = 400;
     throw err;
   }
-  if (cleanPhone && cleanPhone.length < 10) {
-    const err = new Error('If provided, phone number must be at least 10 characters.');
+  if (!cleanPhone) {
+    const err = new Error('A valid Bangladeshi phone number (01XXXXXXXXX) is required.');
     err.status = 400;
     throw err;
   }
@@ -373,8 +382,25 @@ function updateDonorSettings(db, userId, updates, ip) {
     throw err;
   }
 
-  // Update user-level profile & privacy settings (showPhone, showEmail, name, preferredLanguage)
+  // Update user-level profile & privacy settings (showPhone, showEmail, name, phone, preferredLanguage)
   const newName = updates.name && String(updates.name).trim().length >= 2 ? String(updates.name).trim() : null;
+  let newPhone = null;
+  let newPhoneHash = null;
+  if (updates.phone !== undefined && String(updates.phone).trim() !== '') {
+    newPhone = normalizeBangladeshPhone(updates.phone);
+    if (!newPhone) {
+      const err = new Error('Please enter a valid Bangladeshi phone number (01XXXXXXXXX).');
+      err.status = 400;
+      throw err;
+    }
+    newPhoneHash = hmacHash(newPhone);
+    const conflict = db.prepare('SELECT id FROM users WHERE phone_hash = ? AND id <> ?').get(newPhoneHash, userId);
+    if (conflict) {
+      const err = new Error('This phone number is already linked to another account.');
+      err.status = 409;
+      throw err;
+    }
+  }
   const showPhone = updates.showPhone !== undefined ? (updates.showPhone ? 1 : 0) : user.show_phone;
   const showEmail = updates.showEmail !== undefined ? (updates.showEmail ? 1 : 0) : user.show_email;
   const preferredLang = ['en', 'bn'].includes(updates.preferredLanguage) ? updates.preferredLanguage : user.preferred_language;
@@ -383,6 +409,8 @@ function updateDonorSettings(db, userId, updates, ip) {
     UPDATE users
     SET name_enc = COALESCE(?, name_enc),
         name_masked = COALESCE(?, name_masked),
+        phone_hash = COALESCE(?, phone_hash),
+        phone_enc = COALESCE(?, phone_enc),
         show_phone = ?,
         show_email = ?,
         preferred_language = ?,
@@ -391,6 +419,8 @@ function updateDonorSettings(db, userId, updates, ip) {
   `).run(
     newName ? encryptField(newName) : null,
     newName ? maskName(newName) : null,
+    newPhoneHash,
+    newPhone ? encryptField(newPhone) : null,
     showPhone,
     showEmail,
     preferredLang,

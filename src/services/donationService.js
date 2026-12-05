@@ -15,15 +15,28 @@ function confirmDonation(db, { donationId, actorUserId, side, noShow = false, ip
   }
   const reqRow = db.prepare('SELECT * FROM blood_requests WHERE id = ?').get(donation.request_id);
 
-  if (side === 'donor' && donation.donor_id !== actorUserId) {
-    const err = new Error('Only the assigned donor can confirm the donor side.');
-    err.status = 403;
-    throw err;
-  }
-  if (side === 'requester' && reqRow.requester_id !== actorUserId) {
-    const err = new Error('Only the requester can confirm the hospital/requester side.');
-    err.status = 403;
-    throw err;
+  if (side === 'donor') {
+    if (donation.donor_id !== actorUserId) {
+      const err = new Error('Only the assigned donor can confirm the donor side.');
+      err.status = 403;
+      throw err;
+    }
+    if (donation.donor_confirmed_at) {
+      const err = new Error('You have already confirmed this donation.');
+      err.status = 409;
+      throw err;
+    }
+  } else if (side === 'requester') {
+    if (reqRow.requester_id !== actorUserId) {
+      const err = new Error('Only the requester can confirm the hospital/requester side.');
+      err.status = 403;
+      throw err;
+    }
+    if (donation.requester_confirmed_at) {
+      const err = new Error('Requester has already confirmed this donation.');
+      err.status = 409;
+      throw err;
+    }
   }
 
   return withTransaction(db, () => {
@@ -48,6 +61,20 @@ function confirmDonation(db, { donationId, actorUserId, side, noShow = false, ip
 
     const col = side === 'donor' ? 'donor_confirmed_at' : 'requester_confirmed_at';
     db.prepare(`UPDATE donations SET ${col} = COALESCE(${col}, datetime('now')) WHERE id = ?`).run(donation.id);
+
+    if (side === 'donor') {
+      const donorUser = db.prepare('SELECT name_masked FROM users WHERE id = ?').get(donation.donor_id);
+      db.prepare(
+        `INSERT INTO notifications (user_id, type, channel, request_id, alert_id, title, body)
+         VALUES (?, 'donor_response', 'in_app', ?, ?, ?, ?)`
+      ).run(
+        reqRow.requester_id,
+        reqRow.id,
+        donation.alert_id,
+        `Donor Confirmed Donation (${reqRow.blood_group})`,
+        `${donorUser?.name_masked || 'A donor'} confirmed they donated ${reqRow.blood_group} blood for Request #${reqRow.id}. Open Tracking to view their contact and confirm receipt.`
+      );
+    }
 
     const refreshed = db.prepare('SELECT * FROM donations WHERE id = ?').get(donation.id);
     if (refreshed.donor_confirmed_at && refreshed.requester_confirmed_at && refreshed.status !== 'confirmed') {

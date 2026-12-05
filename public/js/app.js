@@ -88,6 +88,15 @@
     sun: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
   };
 
+  function normalizeBangladeshPhone(raw) {
+    const digits = String(raw || '').trim().replace(/[\s\-()]/g, '');
+    let normalized = digits;
+    if (normalized.startsWith('+880')) normalized = '0' + normalized.slice(4);
+    else if (normalized.startsWith('880')) normalized = '0' + normalized.slice(3);
+    if (!/^01[3-9]\d{8}$/.test(normalized)) return null;
+    return normalized;
+  }
+
   function esc(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -1509,10 +1518,24 @@
               <strong>${esc(d.donorRef)} (${esc(d.bloodGroup)})</strong>
               ${
                 d.contactRevealed
-                  ? `<div style="color:var(--green);font-weight:700;">${esc(d.donorName)} — <a href="tel:${esc(d.donorPhone)}">${esc(d.donorPhone)}</a></div>`
+                  ? `<div style="color:var(--green);font-weight:700;">${esc(d.donorName || d.donorRef)} — ${
+                      d.donorPhone
+                        ? `<a href="tel:${esc(d.donorPhone)}">${esc(d.donorPhone)}</a>`
+                        : '<span class="muted-note">Phone not provided</span>'
+                    }</div>`
                   : `<div class="muted-note">Contact revealed only to the verified requester.</div>`
               }
-              <small class="muted-note">Donation status: ${esc(d.donationStatus || 'pending')}</small>
+              <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                ${
+                  d.donationStatus === 'confirmed'
+                    ? '<span class="badge badge-green">Donation Confirmed ✓</span>'
+                    : d.donationStatus === 'no_show'
+                    ? '<span class="badge badge-red">No-Show</span>'
+                    : d.donorConfirmedAt
+                    ? '<span class="badge badge-amber">Donor Confirmed Donated — Awaiting Your Confirmation</span>'
+                    : '<span class="badge">Accepted — Waiting for Donation</span>'
+                }
+              </div>
             </div>
             ${
               t.isOwner && d.alertId
@@ -1549,11 +1572,21 @@
 
     box.querySelectorAll('[data-confirm-don]').forEach((b) => {
       b.addEventListener('click', async () => {
-        await window.RaktoApi.request(`/donations/${b.getAttribute('data-confirm-don')}/confirm`, {
-          method: 'POST',
-          body: JSON.stringify({ side: 'requester' }),
-        });
-        await loadTrackingDetail(t.id);
+        if (b.disabled) return;
+        b.disabled = true;
+        b.textContent = 'Confirming...';
+        try {
+          await window.RaktoApi.request(`/donations/${b.getAttribute('data-confirm-don')}/confirm`, {
+            method: 'POST',
+            body: JSON.stringify({ side: 'requester' }),
+          });
+          toast('Donation confirmed!', 'success');
+          await loadTrackingDetail(t.id);
+        } catch (err) {
+          toast(err.message || 'Could not confirm donation.', 'error');
+          b.disabled = false;
+          b.textContent = 'Confirm Donated';
+        }
       });
     });
     box.querySelectorAll('[data-noshow-don]').forEach((b) => {
@@ -1683,6 +1716,17 @@
               <strong>${esc((a.urgency || 'urgent').toUpperCase())} • ${esc(a.bloodGroup)} at ${esc(a.hospitalName)}</strong>
               <div class="muted-note">Status: ${esc(a.status)} • Radius ${a.radiusKm} km</div>
               ${
+                a.donationId
+                  ? `<div style="margin-top:4px;">${
+                      a.donationStatus === 'confirmed'
+                        ? '<span class="badge badge-green">Donation Confirmed ✓</span>'
+                        : a.donorConfirmedAt
+                        ? '<span class="badge badge-amber">Confirmed by You — Awaiting Requester</span>'
+                        : '<span class="badge">Pending Donation Confirmation</span>'
+                    }</div>`
+                  : ''
+              }
+              ${
                 a.requesterContact
                   ? `<div style="color:var(--green);font-weight:700;">Contact: ${esc(a.requesterContact.contactName)} (${esc(a.requesterContact.contactPhone)})</div>`
                   : ''
@@ -1724,12 +1768,21 @@
       });
       alertsEl.querySelectorAll('[data-db-confirm]').forEach((b) => {
         b.addEventListener('click', async () => {
-          await window.RaktoApi.request(`/donations/${b.getAttribute('data-db-confirm')}/confirm`, {
-            method: 'POST',
-            body: JSON.stringify({ side: 'donor' }),
-          });
-          toast('Donation confirmation recorded!', 'success');
-          await Promise.allSettled([refreshCurrentUser(), loadDonateBloodView()]);
+          if (b.disabled) return;
+          b.disabled = true;
+          b.textContent = 'Confirming...';
+          try {
+            await window.RaktoApi.request(`/donations/${b.getAttribute('data-db-confirm')}/confirm`, {
+              method: 'POST',
+              body: JSON.stringify({ side: 'donor' }),
+            });
+            toast('Donation confirmation recorded! Requester has been notified.', 'success');
+            await Promise.allSettled([refreshCurrentUser(), loadDonateBloodView(), loadDonorHub()]);
+          } catch (err) {
+            toast(err.message || 'Could not confirm donation.', 'error');
+            b.disabled = false;
+            b.textContent = 'Confirm I Donated';
+          }
         });
       });
     }
@@ -1814,6 +1867,8 @@
     `;
 
     document.getElementById('dp-name').value = state.user.name || '';
+    const dpPhoneEl = document.getElementById('dp-phone');
+    if (dpPhoneEl) dpPhoneEl.value = state.user.phone || '';
     document.getElementById('dp-bg').value = d.bloodGroup;
     if (d.areaParentId) {
       document.getElementById('dp-zila').value = String(d.areaParentId);
@@ -1914,12 +1969,21 @@
 
     alertsEl.querySelectorAll('[data-donor-confirm]').forEach((b) => {
       b.addEventListener('click', async () => {
-        await window.RaktoApi.request(`/donations/${b.getAttribute('data-donor-confirm')}/confirm`, {
-          method: 'POST',
-          body: JSON.stringify({ side: 'donor' }),
-        });
-        await refreshCurrentUser();
-        await loadDonorHub();
+        if (b.disabled) return;
+        b.disabled = true;
+        b.textContent = 'Confirming...';
+        try {
+          await window.RaktoApi.request(`/donations/${b.getAttribute('data-donor-confirm')}/confirm`, {
+            method: 'POST',
+            body: JSON.stringify({ side: 'donor' }),
+          });
+          toast('Donation confirmation recorded! Requester has been notified.', 'success');
+          await Promise.allSettled([refreshCurrentUser(), loadDonorHub(), loadDonateBloodView()]);
+        } catch (err) {
+          toast(err.message || 'Could not confirm donation.', 'error');
+          b.disabled = false;
+          b.textContent = 'Confirm I Donated';
+        }
       });
     });
 
@@ -2377,10 +2441,16 @@
       const msgEl = document.getElementById('dp-save-msg');
       try {
         const areaId = Number(document.getElementById('dp-upazila').value);
+        const rawProfilePhone = document.getElementById('dp-phone')?.value || '';
+        const normalizedProfilePhone = normalizeBangladeshPhone(rawProfilePhone);
+        if (!normalizedProfilePhone) {
+          throw new Error('Please enter a valid Bangladeshi phone number (01XXXXXXXXX).');
+        }
         const { user } = await window.RaktoApi.request('/me/profile', {
           method: 'PATCH',
           body: JSON.stringify({
             name: document.getElementById('dp-name').value,
+            phone: normalizedProfilePhone,
             bloodGroup: document.getElementById('dp-bg').value,
             areaId,
             availabilityStatus: document.getElementById('dp-availability').value,
@@ -2701,10 +2771,14 @@
       try {
         await ensureRegAreas();
         const email = document.getElementById('reg-email').value;
-        const phone = document.getElementById('reg-phone').value;
+        const rawPhone = document.getElementById('reg-phone').value;
+        const phone = normalizeBangladeshPhone(rawPhone);
         const hideContact = Boolean(document.getElementById('reg-hide-contact')?.checked);
         if (!email.trim()) {
           throw new Error('Email is mandatory for verification.');
+        }
+        if (!phone) {
+          throw new Error('A valid Bangladeshi phone number (01XXXXXXXXX) is required.');
         }
         pendingRegTarget = email.trim().toLowerCase();
         const manualLocation = document.getElementById('reg-manual-location')?.value.trim() || '';
