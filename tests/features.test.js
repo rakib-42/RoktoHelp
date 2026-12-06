@@ -572,3 +572,49 @@ test('RoktoBot answers strictly the requested query and donors can directly sele
     db.close();
   }
 });
+
+test('Leaderboard returns all active users (including >25 and non-donors) and excludes banned users', async () => {
+  const { app, db } = createApp(':memory:');
+  try {
+    const guestRes = await apiCall(app, '/access/guest', {
+      method: 'POST',
+      body: { acceptedTerms: true, termsVersion: '2026.2' },
+    });
+    const guestHeaders = { 'X-Access-Token': guestRes.data.accessToken };
+
+    // Insert 28 extra active users (some without donor rows) and 1 banned user
+    const insertUser = db.prepare(`
+      INSERT INTO users (name_enc, name_masked, email_hash, password_hash, status)
+      VALUES (?, ?, ?, 'hash', ?)
+    `);
+    for (let i = 1; i <= 28; i++) {
+      insertUser.run(`enc_${i}`, `U*** ${i}`, `lb_extra_${i}@example.com`, 'active');
+    }
+    insertUser.run('enc_banned', 'B***** U***', 'lb_banned@example.com', 'banned');
+
+    const activeCount = db.prepare(`SELECT COUNT(*) AS c FROM users WHERE status = 'active'`).get().c;
+    assert.ok(activeCount > 25);
+
+    const lbRes = await apiCall(app, '/leaderboard', { headers: guestHeaders });
+    assert.equal(lbRes.status, 200);
+    assert.equal(lbRes.data.leaderboard.length, activeCount);
+
+    const first = lbRes.data.leaderboard[0];
+    assert.equal(first.rank, 1);
+    assert.ok(first.donorRef);
+    assert.ok(first.areaName);
+
+    const hasNonDonor = lbRes.data.leaderboard.some((u) => u.isDonor === false && u.bloodGroup === '—');
+    assert.equal(hasNonDonor, true);
+
+    const hasBanned = lbRes.data.leaderboard.some((u) => u.donorRef.includes('B***** U***'));
+    assert.equal(hasBanned, false);
+
+    // Explicit limit still works when requested
+    const limitedRes = await apiCall(app, '/leaderboard?limit=5', { headers: guestHeaders });
+    assert.equal(limitedRes.status, 200);
+    assert.equal(limitedRes.data.leaderboard.length, 5);
+  } finally {
+    db.close();
+  }
+});

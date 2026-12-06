@@ -1259,7 +1259,16 @@
   async function loadLeaderboard() {
     const podiumEl = document.getElementById('leaderboard-podium');
     const listEl = document.getElementById('leaderboard-list');
-    const { leaderboard } = await window.RaktoApi.request('/leaderboard');
+    let leaderboard = [];
+    try {
+      const res = await window.RaktoApi.request('/leaderboard');
+      leaderboard = Array.isArray(res?.leaderboard) ? res.leaderboard : [];
+    } catch (err) {
+      podiumEl.innerHTML = `<p class="muted-note">Could not load leaderboard: ${esc(err.message)}</p>`;
+      listEl.innerHTML = '';
+      toast(err.message, 'error');
+      return;
+    }
     if (!leaderboard.length) {
       podiumEl.innerHTML = '<p class="muted-note">No donors ranked yet.</p>';
       listEl.innerHTML = '';
@@ -1328,7 +1337,7 @@
         <div class="lb-row-actions">
           ${d.girlsPrivacyShield ? `<span class="tag tag-green">${ICONS.shield} Girls Privacy</span>` : ''}
           ${d.isVerifiedUser ? `<span class="tag tag-green">${ICONS.check} Verified</span>` : ''}
-          ${state.user ? `<button class="btn btn-outline btn-sm" data-lb-untrust="${d.donorId}">Untrust</button>` : ''}
+          ${state.user && d.isDonor !== false ? `<button class="btn btn-outline btn-sm" data-lb-untrust="${d.donorId}">Untrust</button>` : ''}
         </div>
       </div>`
       )

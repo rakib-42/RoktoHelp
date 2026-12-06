@@ -161,36 +161,45 @@ function resolveAppeal(db, { penaltyId, adminId, decision, ip }) {
   return { ok: true };
 }
 
-function getLeaderboard(db, limit = 25) {
-  const rows = db
-    .prepare(`
-      SELECT d.user_id, d.blood_group, d.gender, d.successful_donations, d.rank_score,
+function getLeaderboard(db, limit) {
+  const parsedLimit = Number(limit);
+  const hasLimit = Number.isFinite(parsedLimit) && parsedLimit > 0;
+  const baseSql = `
+      SELECT u.id AS user_id, u.name_masked, u.is_verified_user, u.warnings_count,
+             d.user_id AS donor_user_id, d.blood_group, d.gender, d.successful_donations, d.rank_score,
              d.verification_level, d.verified_group_badge,
-             u.name_masked, u.is_verified_user, u.warnings_count,
              a.name AS area_name, a.name_bn AS area_name_bn
-      FROM donors d
-      JOIN users u ON u.id = d.user_id AND u.status = 'active'
-      JOIN areas a ON a.id = d.area_id
-      ORDER BY d.successful_donations DESC, d.rank_score DESC, d.user_id ASC
-      LIMIT ?
-    `)
-    .all(Math.max(1, Math.min(100, Number(limit) || 25)));
+      FROM users u
+      LEFT JOIN donors d ON d.user_id = u.id
+      LEFT JOIN areas a ON a.id = d.area_id
+      WHERE u.status = 'active'
+      ORDER BY (d.user_id IS NOT NULL) DESC, COALESCE(d.successful_donations, 0) DESC, COALESCE(d.rank_score, 0) DESC, u.id ASC
+    `;
 
-  return rows.map((r, idx) => ({
-    rank: idx + 1,
-    donorId: r.user_id,
-    donorRef: r.gender === 'female' ? `Verified Female Donor #${1000 + r.user_id}` : `${r.name_masked} (#${1000 + r.user_id})`,
-    bloodGroup: r.blood_group,
-    areaName: r.area_name,
-    areaNameBn: r.area_name_bn,
-    successfulDonations: r.successful_donations,
-    rankScore: r.rank_score,
-    verificationLevel: r.verification_level,
-    isVerifiedUser: Boolean(r.is_verified_user),
-    verifiedGroupBadge: Boolean(r.verified_group_badge),
-    warningsCount: r.warnings_count || 0,
-    girlsPrivacyShield: r.gender === 'female',
-  }));
+  const rows = hasLimit
+    ? db.prepare(`${baseSql} LIMIT ?`).all(Math.max(1, Math.floor(parsedLimit)))
+    : db.prepare(baseSql).all();
+
+  return rows.map((r, idx) => {
+    const isDonor = r.donor_user_id != null;
+    const isFemale = r.gender === 'female';
+    return {
+      rank: idx + 1,
+      donorId: r.user_id,
+      donorRef: isFemale ? `Verified Female Donor #${1000 + r.user_id}` : `${r.name_masked || 'Donor'} (#${1000 + r.user_id})`,
+      bloodGroup: r.blood_group || '—',
+      areaName: r.area_name || 'Bangladesh',
+      areaNameBn: r.area_name_bn || 'বাংলাদেশ',
+      successfulDonations: r.successful_donations || 0,
+      rankScore: r.rank_score || 0,
+      verificationLevel: r.verification_level || 1,
+      isVerifiedUser: Boolean(r.is_verified_user),
+      verifiedGroupBadge: Boolean(r.verified_group_badge),
+      warningsCount: r.warnings_count || 0,
+      girlsPrivacyShield: isFemale,
+      isDonor,
+    };
+  });
 }
 
 module.exports = {

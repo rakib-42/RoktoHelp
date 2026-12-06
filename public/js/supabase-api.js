@@ -367,7 +367,29 @@ window.RaktoSupabaseApi = (() => {
     if (pathname === '/leaderboard' && method === 'GET') {
       const { data, error } = await client.rpc('get_leaderboard_safe');
       if (error) throw new Error(error.message);
-      return { leaderboard: data || [] };
+      const rows = Array.isArray(data) ? data : [];
+      const leaderboard = rows.map((r, idx) => {
+        const donorId = Number(r.donor_id ?? r.user_id ?? idx + 1);
+        const isFemale = r.gender === 'female';
+        const maskedName = r.name_masked || 'Donor';
+        return {
+          rank: idx + 1,
+          donorId,
+          donorRef: isFemale ? `Verified Female Donor #${1000 + donorId}` : `${maskedName} (#${1000 + donorId})`,
+          bloodGroup: r.blood_group || '—',
+          areaName: r.area_name || 'Bangladesh',
+          areaNameBn: r.area_name_bn || 'বাংলাদেশ',
+          successfulDonations: Number(r.successful_donations ?? 0),
+          rankScore: Number(r.rank_score ?? 0),
+          verificationLevel: Number(r.verification_level ?? 1),
+          isVerifiedUser: Boolean(r.is_verified_user),
+          verifiedGroupBadge: Boolean(r.verified_group_badge),
+          warningsCount: Number(r.warnings_count ?? 0),
+          girlsPrivacyShield: isFemale,
+          isDonor: r.is_donor !== undefined ? Boolean(r.is_donor) : Boolean(r.blood_group && r.blood_group !== '—'),
+        };
+      });
+      return { leaderboard };
     }
 
     // 3. Auth & Profile
