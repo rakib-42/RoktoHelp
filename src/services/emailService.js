@@ -48,7 +48,7 @@ function buildOtpEmailContent({ code, purpose }) {
       <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#0b6e5c;text-transform:uppercase;letter-spacing:0.06em;">${purposeLabel}</p>
       <h2 style="margin:0 0 12px;font-size:20px;">Verify your email address</h2>
       <p style="margin:0 0 18px;font-size:14px;color:#475569;line-height:1.5;">
-        Enter the 6-digit verification code below to continue on RoktoHelp. This code expires in <strong>10 minutes</strong>.
+        Enter the 8-digit verification code below to continue on RoktoHelp. This code expires in <strong>10 minutes</strong>.
       </p>
       <div style="background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:12px;padding:16px;text-align:center;margin-bottom:18px;">
         <span style="font-family:'JetBrains Mono',Consolas,monospace;font-size:28px;font-weight:800;letter-spacing:8px;color:#092f2b;">${code}</span>
