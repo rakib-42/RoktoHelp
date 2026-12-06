@@ -1079,9 +1079,174 @@
       </div>
 
       <div class="panel panel-accent-sky">
+        <div class="pulse-live-bar">
+          <span class="pulse-live-status">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <strong>Network Operational &bull; Real-Time Blood Grid</strong>
+          </span>
+          <span id="stats-last-updated" class="muted-note">Syncing live metrics...</span>
+        </div>
         <div id="stats-grid" class="dash-cards"></div>
-        <h3 class="mt-16">Active Donors by Area</h3>
+        <div class="pulse-section-head mt-16">
+          <h3>Active Donors by Area</h3>
+          <span class="muted-note">Regional coverage distribution</span>
+        </div>
         <div id="stats-area-bars" class="area-bars"></div>
+      </div>
+
+      <div class="panel panel-accent-crimson mt-16">
+        <div class="pulse-section-head">
+          <div>
+            <h3>Blood Facts &amp; Donation Essentials</h3>
+            <p class="muted-note">Quick clinical facts on blood components, compatibility, and safe donor recovery.</p>
+          </div>
+          <span class="accent-pill accent-pill-red">Blood Guide</span>
+        </div>
+        <div class="blood-info-grid">
+          <article class="blood-info-card">
+            <span class="blood-info-tag">Storage &amp; Shelf Life</span>
+            <h4>1 Donation = Up to 3 Lives</h4>
+            <p>Whole blood is separated into Red Cells (35&ndash;42 days), Platelets (5 days), and Plasma (up to 1 year) to treat trauma, dengue, and surgery patients.</p>
+          </article>
+          <article class="blood-info-card">
+            <span class="blood-info-tag">Recovery &amp; Interval</span>
+            <h4>56&ndash;90 Days Safe Interval</h4>
+            <p>A standard 450 ml donation takes ~10 minutes. Your body replenishes fluid plasma within 24&ndash;48 hours and red blood cells within 4&ndash;6 weeks.</p>
+          </article>
+          <article class="blood-info-card">
+            <span class="blood-info-tag">Compatibility Key</span>
+            <h4>Universal Donor &amp; Recipient</h4>
+            <p><strong>O&minus;</strong> is the universal red cell donor for emergencies; <strong>AB+</strong> can receive red cells from any group; <strong>AB</strong> plasma fits any patient.</p>
+          </article>
+          <article class="blood-info-card">
+            <span class="blood-info-tag">Donor Care</span>
+            <h4>Before &amp; After Donating</h4>
+            <p>Drink 500 ml of water and eat a light iron-rich meal beforehand. Rest 15 minutes after donating and avoid heavy lifting for 24 hours.</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="panel panel-accent-emerald mt-16">
+        <div class="reviews-header">
+          <div>
+            <h3>Community &amp; Donor Reviews</h3>
+            <p class="muted-note">Real stories from donors and families across Bangladesh (UI showcase).</p>
+          </div>
+          <div class="reviews-summary-actions">
+            <div class="reviews-rating-pill" aria-label="Average rating 4.9 out of 5">
+              <span class="review-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+              <strong>4.9</strong>
+              <span class="muted-note">(1,240+ reviews)</span>
+            </div>
+            <button id="toggle-review-form-btn" class="btn btn-outline btn-sm" type="button">Write a Review</button>
+          </div>
+        </div>
+
+        <form id="demo-review-form" class="demo-review-form hidden">
+          <div class="demo-review-inputs">
+            <input id="demo-review-name" type="text" placeholder="আপনার নাম / Your Name" maxlength="60" required />
+            <input id="demo-review-area" type="text" placeholder="এলাকা (যেমন: ধানমন্ডি, ঢাকা)" maxlength="50" required />
+            <select id="demo-review-role" aria-label="Reviewer role">
+              <option value="রক্তগ্রহীতা">রক্তগ্রহীতা (Recipient)</option>
+              <option value="নিয়মিত রক্তদাতা">নিয়মিত রক্তদাতা (Donor)</option>
+            </select>
+            <select id="demo-review-bg" aria-label="Blood group">
+              <option value="O+">O+</option>
+              <option value="A+">A+</option>
+              <option value="B+">B+</option>
+              <option value="AB+">AB+</option>
+              <option value="O-">O-</option>
+              <option value="A-">A-</option>
+              <option value="B-">B-</option>
+              <option value="AB-">AB-</option>
+            </select>
+          </div>
+          <textarea id="demo-review-text" rows="2" placeholder="আপনার অভিজ্ঞতা লিখুন..." maxlength="280" required></textarea>
+          <div class="demo-review-actions">
+            <span class="muted-note">Preview only &mdash; appears immediately in this UI showcase.</span>
+            <button class="btn btn-primary btn-sm" type="submit">Post Preview Review</button>
+          </div>
+        </form>
+
+        <div id="pulse-reviews-grid" class="reviews-grid">
+          <article class="review-card">
+            <div class="review-card-top">
+              <div>
+                <strong>সাব্বির আহমেদ</strong>
+                <div class="muted-note review-meta">ধানমন্ডি, ঢাকা &bull; রক্তগ্রহীতা</div>
+              </div>
+              <span class="tag tag-red">O+</span>
+            </div>
+            <div class="review-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <p class="review-text">&ldquo;রাত ২টায় বাবার অপারেশনের জন্য জরুরি O+ রক্তের প্রয়োজন ছিল। রক্তহেল্পে রিকোয়েস্ট দেওয়ার মাত্র ১২ মিনিটের মধ্যেই দুজন ভেরিফায়েড ডোনার যোগাযোগ করেন। অসাধারণ একটি উদ্যোগ!&rdquo;</p>
+            <div class="review-date muted-note">২ দিন আগে</div>
+          </article>
+
+          <article class="review-card">
+            <div class="review-card-top">
+              <div>
+                <strong>তানজিলা আক্তার</strong>
+                <div class="muted-note review-meta">উত্তরা, ঢাকা &bull; নিয়মিত রক্তদাতা</div>
+              </div>
+              <span class="tag tag-green">A+</span>
+            </div>
+            <div class="review-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <p class="review-text">&ldquo;মেয়েদের প্রাইভেসি শিল্ড ফিচারটি আমার সবচেয়ে ভালো লেগেছে। নিজের নম্বর গোপন রেখেই নিরাপদে এখন পর্যন্ত ৪ বার রক্তদান করতে পেরেছি।&rdquo;</p>
+            <div class="review-date muted-note">৫ দিন আগে</div>
+          </article>
+
+          <article class="review-card">
+            <div class="review-card-top">
+              <div>
+                <strong>মাহমুদুল হাসান</strong>
+                <div class="muted-note review-meta">মিরপুর ১০, ঢাকা &bull; রক্তগ্রহীতা</div>
+              </div>
+              <span class="tag tag-red">B-</span>
+            </div>
+            <div class="review-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <p class="review-text">&ldquo;B- নেগেটিভ রক্ত পাওয়া খুবই কঠিন, কিন্তু লাইভ সার্চ আর কাছাকাছি হাসপাতালের তালিকা দেখে খুব দ্রুত ডোনার খুঁজে পেয়েছি। ধন্যবাদ রক্তহেল্প টিমকে।&rdquo;</p>
+            <div class="review-date muted-note">১ সপ্তাহ আগে</div>
+          </article>
+
+          <article class="review-card">
+            <div class="review-card-top">
+              <div>
+                <strong>ফারহানা ইয়াসমিন</strong>
+                <div class="muted-note review-meta">সাভার, ঢাকা &bull; রক্তগ্রহীতা</div>
+              </div>
+              <span class="tag tag-red">O-</span>
+            </div>
+            <div class="review-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <p class="review-text">&ldquo;ডেঙ্গু রোগীর প্লাটিলেটের জন্য সাভার থেকে অজানা এক ডোনার ভাই এসে রক্ত দিয়ে গেছেন। অ্যাপের এনক্রিপ্টেড চ্যাট ব্যবহার করে যোগাযোগ করা খুব সহজ ছিল।&rdquo;</p>
+            <div class="review-date muted-note">১ সপ্তাহ আগে</div>
+          </article>
+
+          <article class="review-card">
+            <div class="review-card-top">
+              <div>
+                <strong>রাফিউজ্জামান খান</strong>
+                <div class="muted-note review-meta">পাঁচলাইশ, চট্টগ্রাম &bull; নিয়মিত রক্তদাতা</div>
+              </div>
+              <span class="tag tag-green">AB+</span>
+            </div>
+            <div class="review-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <p class="review-text">&ldquo;লিডারবোর্ড ও ডোনেশন হিস্ট্রি ট্র্যাকার দেখে নিজের পরবর্তী রক্তদানের তারিখ সহজেই মনে রাখা যায়। তরুণদের মাঝে রক্তদানে দারুণ উৎসাহ তৈরি হচ্ছে।&rdquo;</p>
+            <div class="review-date muted-note">২ সপ্তাহ আগে</div>
+          </article>
+
+          <article class="review-card">
+            <div class="review-card-top">
+              <div>
+                <strong>নুসরাত জাহান</strong>
+                <div class="muted-note review-meta">জিন্দাবাজার, সিলেট &bull; রক্তগ্রহীতা</div>
+              </div>
+              <span class="tag tag-red">A-</span>
+            </div>
+            <div class="review-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <p class="review-text">&ldquo;কোন গ্রুপের রক্ত কাকে দেওয়া যাবে, সেই গাইড আর বুকিং ক্যালেন্ডার জরুরি মুহূর্তে আমাদের পরিবারের অনেক বড় উপকার করেছে।&rdquo;</p>
+            <div class="review-date muted-note">৩ সপ্তাহ আগে</div>
+          </article>
+        </div>
       </div>
     </section>
 

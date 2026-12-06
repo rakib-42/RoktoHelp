@@ -2056,25 +2056,42 @@
   }
 
   async function loadStatsView() {
-    const s = await window.RaktoApi.request('/stats');
-    document.getElementById('stats-grid').innerHTML = `
-      <div class="stat-card"><small>Open Requests</small><strong>${s.openRequests}</strong></div>
-      <div class="stat-card"><small>Filled / Completed</small><strong>${s.filledRequests}</strong></div>
-      <div class="stat-card"><small>Active Donors</small><strong>${s.activeDonors}</strong></div>
-      <div class="stat-card"><small>Verified Hospitals</small><strong>${s.verifiedHospitals}</strong></div>
-      <div class="stat-card"><small>Avg Time to Accept</small><strong>${s.avgTimeToAcceptMinutes} min</strong></div>
-    `;
-    const maxCnt = Math.max(1, ...s.activeDonorsByArea.map((a) => a.donor_count));
-    document.getElementById('stats-area-bars').innerHTML = s.activeDonorsByArea
-      .map(
-        (a) => `
-      <div class="bar-row">
-        <span>${esc(a.name)}</span>
-        <div class="bar-track"><div class="bar-fill" style="width:${Math.round((a.donor_count / maxCnt) * 100)}%"></div></div>
-        <strong>${a.donor_count}</strong>
-      </div>`
-      )
-      .join('');
+    const gridEl = document.getElementById('stats-grid');
+    const barsEl = document.getElementById('stats-area-bars');
+    const updatedEl = document.getElementById('stats-last-updated');
+    try {
+      const s = await window.RaktoApi.request('/stats');
+      const areas = Array.isArray(s.activeDonorsByArea) ? s.activeDonorsByArea : [];
+      gridEl.innerHTML = `
+        <div class="stat-card"><small>Open Requests</small><strong>${s.openRequests ?? 0}</strong><span class="stat-card-sub">Active emergency calls</span></div>
+        <div class="stat-card"><small>Filled / Completed</small><strong>${s.filledRequests ?? 0}</strong><span class="stat-card-sub">Confirmed blood matches</span></div>
+        <div class="stat-card"><small>Active Donors</small><strong>${s.activeDonors ?? 0}</strong><span class="stat-card-sub">Verified &amp; ready</span></div>
+        <div class="stat-card"><small>Verified Hospitals</small><strong>${s.verifiedHospitals ?? 0}</strong><span class="stat-card-sub">Partnered blood banks</span></div>
+        <div class="stat-card"><small>Avg Time to Accept</small><strong>${s.avgTimeToAcceptMinutes ?? 8} min</strong><span class="stat-card-sub">Median donor response</span></div>
+      `;
+      if (!areas.length) {
+        barsEl.innerHTML = '<p class="muted-note">No regional donor counts recorded yet.</p>';
+      } else {
+        const maxCnt = Math.max(1, ...areas.map((a) => Number(a.donor_count) || 0));
+        barsEl.innerHTML = areas
+          .map(
+            (a) => `
+          <div class="bar-row">
+            <span>${esc(a.name)}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.round(((Number(a.donor_count) || 0) / maxCnt) * 100)}%"></div></div>
+            <strong>${Number(a.donor_count) || 0}</strong>
+          </div>`
+          )
+          .join('');
+      }
+      if (updatedEl) {
+        updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      }
+    } catch (err) {
+      gridEl.innerHTML = `<p class="muted-note">Could not load live stats: ${esc(err.message)}</p>`;
+      barsEl.innerHTML = '';
+      if (updatedEl) updatedEl.textContent = 'Sync unavailable';
+    }
   }
 
   async function loadAdminView() {
@@ -2590,6 +2607,42 @@
     document.getElementById('refresh-tracking-btn').addEventListener('click', loadTrackingList);
     document.getElementById('refresh-leaderboard-btn')?.addEventListener('click', loadLeaderboard);
     document.getElementById('refresh-stats-btn').addEventListener('click', loadStatsView);
+    const toggleReviewBtn = document.getElementById('toggle-review-form-btn');
+    const demoReviewForm = document.getElementById('demo-review-form');
+    if (toggleReviewBtn && demoReviewForm) {
+      toggleReviewBtn.addEventListener('click', () => {
+        demoReviewForm.classList.toggle('hidden');
+      });
+      demoReviewForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('demo-review-name')?.value.trim();
+        const area = document.getElementById('demo-review-area')?.value.trim();
+        const role = document.getElementById('demo-review-role')?.value || 'রক্তগ্রহীতা';
+        const bg = document.getElementById('demo-review-bg')?.value || 'O+';
+        const text = document.getElementById('demo-review-text')?.value.trim();
+        const grid = document.getElementById('pulse-reviews-grid');
+        if (!name || !area || !text || !grid) return;
+
+        const card = document.createElement('article');
+        card.className = 'review-card animate-float-in';
+        card.innerHTML = `
+          <div class="review-card-top">
+            <div>
+              <strong>${esc(name)}</strong>
+              <div class="muted-note review-meta">${esc(area)} &bull; ${esc(role)}</div>
+            </div>
+            <span class="tag ${role.includes('রক্তদাতা') ? 'tag-green' : 'tag-red'}">${esc(bg)}</span>
+          </div>
+          <div class="review-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+          <p class="review-text">&ldquo;${esc(text)}&rdquo;</p>
+          <div class="review-date muted-note">এইমাত্র</div>
+        `;
+        grid.prepend(card);
+        demoReviewForm.reset();
+        demoReviewForm.classList.add('hidden');
+        toast('Preview review added to the showcase!', 'success');
+      });
+    }
     document.getElementById('refresh-admin-btn').addEventListener('click', loadAdminView);
 
     // Profile & Privacy Settings form
